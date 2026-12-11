@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { api, type Reservation, type ShowDetail } from '../api';
 import { useResource } from '../data';
-import { fullDateTime, gradeName, groupCode, PAYMENT_LABEL, seatLabel, won } from '../format';
+import { fullDateTime, gradeName, groupCode, paymentMock, seatLabel, won } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { copyText } from '../components/bits';
 import { Icon } from '../components/Icon';
 import { PosterArt } from '../components/PosterArt';
+import { t } from '../i18n';
 
 function readReservation(state: unknown): Reservation | null {
   if (typeof state !== 'object' || state === null || !('reservation' in state)) return null;
@@ -21,8 +22,8 @@ function readReservation(state: unknown): Reservation | null {
 export function CompletePage() {
   const location = useLocation();
   const r = readReservation(location.state);
-  usePageTitle('예매 완료');
-  useBookingChrome('complete', '예매 완료', null);
+  usePageTitle(t().complete.title);
+  useBookingChrome('complete', t().complete.title, null);
   if (!r) return <Navigate to="/my/reservations" replace />;
   return <Done r={r} />;
 }
@@ -36,12 +37,12 @@ function Done({ r }: { r: Reservation }) {
     <div className="page page--complete">
       <div className="wrap done">
         <span className="done__check" aria-hidden="true"><Icon name="check" size={32} /></span>
-        <h1 className="done__title" tabIndex={-1}>예매가 완료되었어요</h1>
-        <p className="done__sub">예매 내역은 내 예매에서 언제든 볼 수 있어요</p>
+        <h1 className="done__title" tabIndex={-1}>{t().complete.done}</h1>
+        <p className="done__sub">{t().complete.sub}</p>
 
-        <article className="tcard" aria-label="예매 내역">
+        <article className="tcard" aria-label={t().complete.card}>
           <div className="tcard__code">
-            <span className="tcard__code-label" id={`code-${r.code}`}>예매번호</span>
+            <span className="tcard__code-label" id={`code-${r.code}`}>{t().complete.code}</span>
             <span className="tcard__code-value" aria-labelledby={`code-${r.code}`}>
               <span aria-hidden="true">{groupCode(r.code)}</span>
               <span className="sr-only">{r.code.split('').join(' ')}</span>
@@ -53,11 +54,11 @@ function Done({ r }: { r: Reservation }) {
                 onClick={() => void copyText(r.code).then((ok) => setCopied(ok ? 'done' : 'fail'))}
               >
                 <Icon name="copy" size={16} />
-                {copied === 'done' ? '복사했어요' : '복사'}
+                {copied === 'done' ? t().complete.copied : t().complete.copy}
               </button>
             )}
             <span className="sr-only" role="status">
-              {copied === 'done' ? '예매번호를 복사했어요.' : copied === 'fail' ? '복사하지 못했어요. 번호를 직접 적어 두세요.' : ''}
+              {copied === 'done' ? t().complete.copiedLive : copied === 'fail' ? t().complete.copyFailLive : ''}
             </span>
           </div>
           <div className="tcard__body">
@@ -73,15 +74,15 @@ function Done({ r }: { r: Reservation }) {
             </div>
             <dl className="tcard__rows">
               <div>
-                <dt>좌석</dt>
+                <dt>{t().common.seats}</dt>
                 <dd>{r.seats.map((x) => `${seatLabel(x)} ${gradeName(x.grade, s?.grades)}`).join(', ')}</dd>
               </div>
               <div>
-                <dt>결제</dt>
-                <dd>{won(r.totalPrice)} · {PAYMENT_LABEL[r.paymentMethod]}(모의)</dd>
+                <dt>{t().complete.payment}</dt>
+                <dd>{won(r.totalPrice)} · {paymentMock(r.paymentMethod)}</dd>
               </div>
               <div>
-                <dt>예매자</dt>
+                <dt>{t().common.booker}</dt>
                 <dd>{r.name} · {r.emailMasked}</dd>
               </div>
             </dl>
@@ -89,8 +90,8 @@ function Done({ r }: { r: Reservation }) {
         </article>
 
         <div className="done__actions">
-          <Link className="btn btn--primary btn--m" to="/my/reservations">내 예매 보기</Link>
-          <Link className="btn btn--line btn--m" to="/">다른 공연 보기</Link>
+          <Link className="btn btn--primary btn--m" to="/my/reservations">{t().common.viewMyBookings}</Link>
+          <Link className="btn btn--line btn--m" to="/">{t().complete.otherShows}</Link>
         </div>
       </div>
     </div>

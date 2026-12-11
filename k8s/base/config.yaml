@@ -14,3 +14,4 @@ data:
   SESSION_COOKIE_SECURE: "false"    # http로 접속하므로 끈다
   QUEUE_MAX_ACTIVE: "100"           # 회차당 좌석 화면 동시 입장 인원
   HOLD_SECONDS: "300"               # 좌석 선점 유지 시간(초)
+  SITE_NAME: local                  # /api/version과 화면 하단에 나오는 사이트 이름. 클러스터별 overlay에서 aws-seoul, azure-koreacentral 등으로 바꾼다

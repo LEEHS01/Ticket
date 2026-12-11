@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { CardGrid } from './cards';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 /** 카드 격자를 한 번에 그리는 개수(PC 5열 × 4줄). "더 보기"를 누를 때마다 이만큼 늘린다 */
 export const PAGE_SIZE = 20;
@@ -73,8 +74,8 @@ export function MoreGrid<T>({
               setSaved({ n: shown + PAGE_SIZE, r: resetKey });
             }}
           >
-            더 보기
-            <span className="more__rest">{rest}개 남음</span>
+            {t().common.more}
+            <span className="more__rest">{t().common.moreRest(rest)}</span>
             <Icon name="down" size={16} />
           </button>
         </div>

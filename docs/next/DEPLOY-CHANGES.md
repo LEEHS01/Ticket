@@ -56,12 +56,53 @@ GRANT DELETE ON ticketing.SPRING_SESSION_ATTRIBUTES TO 'ticketing_app'@'%';
 | `REDIS_TIMEOUT_MS` | 500 | Redis 명령·연결 시간 초과 | 선택. `k8s/base/config.yaml` |
 | `SESSION_TOUCH_SECONDS` | 60 | 세션 마지막 접근 시각 갱신 간격 | 선택 |
 | `SESSION_CLEANUP_SECONDS` | 300 | 만료 세션 정리 간격 | 선택 |
+| `SITE_NAME` | local | 이 백엔드가 어느 사이트인지(예: `aws-seoul`, `azure-koreacentral`). `GET /api/version`과 화면 하단에 나온다 | 선택. `k8s/base/config.yaml`(클러스터별 overlay에서 덮어쓴다), compose의 backend |
+
+이미지 빌드 인자(실행 환경 변수가 아니다. 주지 않아도 빌드된다):
+
+| 이름 | 이미지 | 기본값 | 설명 |
+|---|---|---|---|
+| `APP_VERSION` | 백엔드, 프론트 | dev | 버전. 원래 있던 인자 |
+| `APP_COMMIT` | 백엔드, 프론트 | dev | git 커밋 짧은 해시. `git rev-parse --short HEAD` |
+| `BUILD_TIME` | 프론트 | 빌드한 시각 | 빌드 시각(ISO 8601, UTC). `date -u +%Y-%m-%dT%H:%M:%SZ` |
 
 없어진 환경변수는 없다. `REDIS_*`는 그대로 필요하다.
 
 ## 5. compose
 
-`compose.yaml`은 바꿀 것이 없다. backend의 `depends_on: redis`는 기동 순서만 정하고, 실행 중 Redis 장애는 애플리케이션이 견딘다.
+backend의 `depends_on: redis`는 기동 순서만 정하고, 실행 중 Redis 장애는 애플리케이션이 견딘다.
+
+(2026-12-11) 버전 표시용으로 빌드 인자 `APP_COMMIT`(백엔드·프론트), `BUILD_TIME`(프론트)과 backend 환경 변수 `SITE_NAME`을 더했다. 모두 기본값이 있어 주지 않아도 그대로 뜬다.
+
+```bash
+export APP_VERSION=v2 APP_COMMIT=$(git rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) SITE_NAME=local
+docker compose up -d --build
+```
+
+## 5-1. 화면 하단의 버전 표시 (2026-12-11)
+
+모든 화면의 맨 아래에 두 줄이 나온다. 무중단 교체와 사이트 전환을 화면으로 확인하는 용도다.
+
+```
+화면 v2 · a1b2c3d · 빌드 2026.12.11 14:02      ← 프론트 이미지에 빌드할 때 들어간 값(새로 고쳐야 바뀐다)
+서버 v2 · a1b2c3d · 사이트 aws-seoul            ← GET /api/version. 화면을 옮길 때와 30초마다 다시 묻는다
+```
+
+- 클러스터마다 `SITE_NAME`을 다르게 준다. 예: overlay의 ConfigMap 패치
+
+  ```yaml
+  # k8s/overlays/<클러스터>/kustomization.yaml
+  patches:
+  - target: { kind: ConfigMap, name: ticketing-config }
+    patch: |-
+      - op: replace
+        path: /data/SITE_NAME
+        value: aws-seoul
+  ```
+
+- "서버" 줄은 그 요청을 받은 백엔드 Pod 하나의 값이다. 교체 중에는 요청마다 옛 버전과 새 버전이 번갈아 나올 수 있다.
+- "화면" 줄은 정적 파일에 들어 있는 값이라 프론트가 어느 사이트에서 왔는지는 알려 주지 않는다. 사이트 구분은 "서버" 줄로 한다.
+- 백엔드 호출이 실패하면 화면은 그대로 뜨고 "서버" 줄만 "알 수 없음"으로 나온다.
 
 ## 6. 클라우드에 올릴 때 정할 것 (이번 범위 밖)
 

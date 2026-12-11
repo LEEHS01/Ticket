@@ -4,9 +4,10 @@ import bannerIds from 'virtual:banner-images';
 import type { Banner, ShowSummary } from '../api';
 import type { Load } from '../data';
 import { useIsMobile, useReducedMotion } from '../data';
-import { GENRE_LABEL, periodLabel, shortPeriod } from '../format';
+import { genreLabel, periodLabel, shortPeriod } from '../format';
 import { PosterArt } from './PosterArt';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 const HAS_BANNER = new Set(bannerIds);
 const AUTOPLAY_MS = 5000;
@@ -24,7 +25,7 @@ function fallbackSlides(shows: ShowSummary[]): Slide[] {
   return picked.map((s) => ({
     key: `s${s.id}`,
     showId: s.id,
-    eyebrow: GENRE_LABEL[s.genre],
+    eyebrow: genreLabel(s.genre),
     title: s.title,
     subtitle: s.tagline || s.venue,
     show: s,
@@ -69,7 +70,7 @@ function SlideView({ slide, index, total, active, eager, mobile }: { slide: Slid
     <div
       className={`hero__slide${banner ? ' has-banner' : ''}${slide.mobileImageUrl ? ' has-mimg' : ''}`}
       role="group"
-      aria-roledescription="슬라이드"
+      aria-roledescription={t().hero.slide}
       aria-label={`${index + 1} / ${total}`}
       aria-hidden={!active}
       inert={!active}
@@ -113,7 +114,7 @@ function SlideView({ slide, index, total, active, eager, mobile }: { slide: Slid
             </span>
           )}
           <span className="hero__cta">
-            자세히 보기
+            {t().hero.detail}
             <Icon name="right" size={16} />
           </span>
         </span>
@@ -183,8 +184,8 @@ export function HeroBanner({ banners, shows }: { banners: Load<Banner[]>; shows:
     <section
       ref={rootRef}
       className="hero"
-      aria-roledescription="캐러셀"
-      aria-label="추천 공연"
+      aria-roledescription={t().hero.carousel}
+      aria-label={t().hero.label}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocusIn(true)}
@@ -220,10 +221,10 @@ export function HeroBanner({ banners, shows }: { banners: Load<Banner[]>; shows:
       </div>
       {total > 1 && (
         <>
-          <button type="button" className="hero__arrow hero__arrow--prev" onClick={() => go(-1)} aria-label="이전 배너">
+          <button type="button" className="hero__arrow hero__arrow--prev" onClick={() => go(-1)} aria-label={t().hero.prev}>
             <Icon name="left" size={20} />
           </button>
-          <button type="button" className="hero__arrow hero__arrow--next" onClick={() => go(1)} aria-label="다음 배너">
+          <button type="button" className="hero__arrow hero__arrow--next" onClick={() => go(1)} aria-label={t().hero.next}>
             <Icon name="right" size={20} />
           </button>
         </>
@@ -234,13 +235,13 @@ export function HeroBanner({ banners, shows }: { banners: Load<Banner[]>; shows:
             type="button"
             className="hero__pause"
             onClick={() => setPlay(playing ? 'paused' : 'playing')}
-            aria-label={playing ? '자동 넘김 멈춤' : '자동 넘김 시작'}
+            aria-label={playing ? t().hero.pause : t().hero.play}
           >
             <Icon name={playing ? 'pause' : 'play'} size={14} />
           </button>
         )}
         <span className="hero__count">
-          <span className="sr-only">전체 {total}개 중 </span>
+          <span className="sr-only">{t().hero.ofTotal(total)}</span>
           {at + 1} <span aria-hidden="true">/</span> {total}
         </span>
       </div>

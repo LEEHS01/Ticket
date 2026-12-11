@@ -1700,11 +1700,51 @@ h2:focus {
   color: var(--c-text-1);
   margin-bottom: 6px;
 }
-.gf__copy {
+.gf__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding-top: 24px;
-  padding-bottom: 48px;
+}
+.gf__copy {
   font: 400 12px/1.4 var(--font);
   color: var(--c-text-disabled);
+}
+/* 버전 표시(화면·서버). 푸터의 맨 아래 줄 */
+.gf__ver {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  row-gap: 2px;
+  padding-top: 10px;
+  padding-bottom: 48px;
+  font: 400 11px/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3);
+}
+.gf__ver-k {
+  font-weight: 600;
+}
+.gf--slim .gf__ver {
+  padding-top: 0;
+  padding-bottom: 14px;
+}
+/* 언어 선택기 */
+.langsel__select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: 6px;
+  background: var(--c-bg);
+  font: 500 12px/1 var(--font);
+  color: var(--c-text-2);
+}
+.util .langsel__select {
+  height: 22px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
 }
 @media (max-width: 767px) {
   .gf__links-inner {
@@ -1717,14 +1757,17 @@ h2:focus {
     gap: 20px;
     padding-top: 32px;
   }
-  .gf__copy {
+  .gf__ver {
     padding-bottom: 32px;
   }
-  .has-tabbar .gf__copy {
+  .has-tabbar .gf__ver {
     padding-bottom: calc(32px + var(--tabbar) + var(--safe-bottom));
   }
-  .app--detail .gf__copy {
+  .app--detail .gf__ver {
     padding-bottom: calc(32px + 76px + var(--safe-bottom));
+  }
+  .gf--slim .gf__ver {
+    padding-bottom: 14px;
   }
 }
 .gf--slim {

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { useRanking } from '../data';
 import { clearRecent, pushRecent, readRecent, removeRecent } from '../recent';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 /** 검색 주소: 검색어는 40자까지(계약 3.4) */
 export function searchHref(q: string) {
@@ -68,7 +69,7 @@ export function SearchBox({ variant = 'header' }: { variant?: 'header' | 'page' 
       }}
     >
       <form role="search" onSubmit={onSubmit} className="search__form">
-        <label htmlFor={`${id}-q`} className="sr-only">공연, 공연장 검색</label>
+        <label htmlFor={`${id}-q`} className="sr-only">{t().searchBox.label}</label>
         <Icon name="search" size={20} className="search__icon" />
         <input
           ref={inputRef}
@@ -78,7 +79,7 @@ export function SearchBox({ variant = 'header' }: { variant?: 'header' | 'page' 
           name="q"
           maxLength={40}
           autoComplete="off"
-          placeholder="공연, 공연장 검색"
+          placeholder={t().searchBox.label}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => {
@@ -88,21 +89,21 @@ export function SearchBox({ variant = 'header' }: { variant?: 'header' | 'page' 
           aria-expanded={open}
           aria-controls={`${id}-pop`}
         />
-        <button type="submit" className="sr-only">검색</button>
+        <button type="submit" className="sr-only">{t().searchBox.submit}</button>
       </form>
       {open && (
         <div className="search__pop" id={`${id}-pop`}>
           <div className="search__group">
             <div className="search__group-head">
-              <p className="search__group-title">최근 검색어</p>
+              <p className="search__group-title">{t().searchBox.recent}</p>
               {recent.length > 0 && (
                 <button type="button" className="text-btn text-btn--s" onClick={() => { clearRecent(); setRecent([]); }}>
-                  모두 지우기
+                  {t().searchBox.clearAll}
                 </button>
               )}
             </div>
             {recent.length === 0 ? (
-              <p className="search__none">최근 검색어가 없어요</p>
+              <p className="search__none">{t().searchBox.noRecent}</p>
             ) : (
               <ul className="search__recent">
                 {recent.map((r) => (
@@ -111,7 +112,7 @@ export function SearchBox({ variant = 'header' }: { variant?: 'header' | 'page' 
                     <button
                       type="button"
                       className="search__remove"
-                      aria-label={`최근 검색어 ${r} 지우기`}
+                      aria-label={t().searchBox.removeRecent(r)}
                       onClick={() => {
                         removeRecent(r);
                         setRecent(readRecent());
@@ -126,7 +127,7 @@ export function SearchBox({ variant = 'header' }: { variant?: 'header' | 'page' 
           </div>
           {popular.length > 0 && (
             <div className="search__group">
-              <p className="search__group-title">많이 찾는 공연</p>
+              <p className="search__group-title">{t().searchBox.popular}</p>
               <ol className="search__popular">
                 {popular.map((it) => (
                   <li key={it.show.id}>

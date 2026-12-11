@@ -49,6 +49,7 @@ services:
       context: ./backend
       args:
         APP_VERSION: ${APP_VERSION:-dev}
+        APP_COMMIT: ${APP_COMMIT:-dev}            # 예: export APP_COMMIT=$(git rev-parse --short HEAD)
     image: harpda/ticketing-backend:${APP_VERSION:-dev}
     command: ["migrate"]
     environment:
@@ -71,6 +72,7 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       SESSION_COOKIE_SECURE: "false"             # http로 접속하므로 끈다
+      SITE_NAME: ${SITE_NAME:-local}             # /api/version과 화면 하단에 나오는 사이트 이름(aws-seoul, azure-koreacentral 등)
     deploy:
       replicas: 2
     depends_on:
@@ -91,6 +93,8 @@ services:
       context: ./frontend
       args:
         APP_VERSION: ${APP_VERSION:-dev}
+        APP_COMMIT: ${APP_COMMIT:-dev}
+        BUILD_TIME: ${BUILD_TIME:-}               # 비우면 이미지를 빌드한 시각. 예: export BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     image: harpda/ticketing-frontend:${APP_VERSION:-dev}
     ports:
       - "127.0.0.1:8088:8080"                    # 이 PC에서만 접속된다

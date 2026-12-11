@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 /**
  * 대화상자·하단 판은 브라우저 기본 <dialog>(showModal)를 쓴다.
@@ -99,7 +100,7 @@ export function Sheet({
           <span className="sheet__handle" aria-hidden="true" />
           <div className="sheet__head">
             <h2 className="sheet__title" id={`${id}-t`}>{title}</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t().common.close}>
               <Icon name="close" size={22} />
             </button>
           </div>

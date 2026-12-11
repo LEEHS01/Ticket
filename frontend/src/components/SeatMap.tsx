@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Grade, Seat, SeatLayout, SeatMap as SeatMapData } from '../api';
-import { won } from '../format';
+import { seatLabel, won } from '../format';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 /** 좌석 한 변 크기 단계(px). 인라인 style 없이 sz-N 클래스로 그린다(CSP) */
 const SIZES = [12, 14, 16, 18, 20, 22, 24, 26, 28, 32] as const;
@@ -191,8 +192,8 @@ export function SeatMap({
     <div className={`seatmap sz-${current}${compact ? ' seatmap--compact' : ''}${highlight ? ' has-highlight' : ''}`}>
       <div className="seatmap__scroll" ref={scrollRef}>
         <div className="seatmap__inner">
-          <div className="stage" aria-hidden="true">무대</div>
-          <div className="seatmap__rows" role="group" aria-label="좌석 배치도. 화살표 키로 좌석을 옮겨 다니고 스페이스 키로 고릅니다.">
+          <div className="stage" aria-hidden="true">{t().seatmap.stage}</div>
+          <div className="seatmap__rows" role="group" aria-label={t().seatmap.aria}>
             {matrix.map((cells, ri) => (
               <div className="seatrow" key={map.rows[ri]}>
                 <span className="seatrow__label" aria-hidden="true">{map.rows[ri]}</span>
@@ -228,14 +229,14 @@ export function SeatMap({
           </div>
         </div>
       </div>
-      <div className="seatmap__zoom" role="group" aria-label="배치도 크기">
-        <button type="button" className="zoom-btn" onClick={zoomIn} disabled={idx >= SIZES.length - 1} aria-label="좌석 크게">
+      <div className="seatmap__zoom" role="group" aria-label={t().seatmap.zoom}>
+        <button type="button" className="zoom-btn" onClick={zoomIn} disabled={idx >= SIZES.length - 1} aria-label={t().seatmap.zoomIn}>
           <Icon name="plus" size={20} />
         </button>
-        <button type="button" className="zoom-btn" onClick={zoomOut} disabled={idx <= 0} aria-label="좌석 작게">
+        <button type="button" className="zoom-btn" onClick={zoomOut} disabled={idx <= 0} aria-label={t().seatmap.zoomOut}>
           <Icon name="minus" size={20} />
         </button>
-        <button type="button" className="zoom-btn" onClick={() => changeSize(null)} disabled={size === null} aria-label="처음 크기로">
+        <button type="button" className="zoom-btn" onClick={() => changeSize(null)} disabled={size === null} aria-label={t().seatmap.zoomReset}>
           <Icon name="reset" size={20} />
         </button>
       </div>
@@ -270,7 +271,7 @@ function SeatButton({
 }) {
   const selectable = seat.status === 'AVAILABLE' || seat.status === 'MINE';
   const state = selected ? 'picked' : selectable ? 'open' : 'taken';
-  const stateLabel = selected ? '선택함' : seat.status === 'HELD' ? '다른 관객이 고르는 중' : seat.status === 'SOLD' ? '판매됨' : '선택 가능';
+  const stateLabel = selected ? t().seatmap.picked : seat.status === 'HELD' ? t().seatmap.held : seat.status === 'SOLD' ? t().seatmap.sold : t().seatmap.available;
   const gradeText = `${grade?.name ?? seat.grade} ${grade ? won(grade.price) : ''}`.trim();
   return (
     <button
@@ -280,8 +281,8 @@ function SeatButton({
       tabIndex={tabbable ? 0 : -1}
       aria-pressed={selectable ? selected : undefined}
       aria-disabled={selectable ? undefined : true}
-      aria-label={`${seat.row}열 ${seat.number}번, ${gradeText}, ${stateLabel}`}
-      data-tip={selectable ? `${seat.row}열 ${seat.number}번 · ${gradeText}` : `${seat.row}열 ${seat.number}번 · 선택할 수 없음`}
+      aria-label={`${seatLabel(seat)}, ${gradeText}, ${stateLabel}`}
+      data-tip={selectable ? `${seatLabel(seat)} · ${gradeText}` : `${seatLabel(seat)} · ${t().seatmap.unavailable}`}
       onClick={() => selectable && onToggle(seat)}
       onKeyDown={(e) => onKey(e, seat)}
       onFocus={onFocus}
@@ -298,16 +299,16 @@ function SeatButton({
 /** 범례: 등급 견본 + 가격 + 잔여, 그 뒤 '선택한 좌석'·'선택할 수 없음' */
 export function SeatLegend({ grades, remaining }: { grades: Grade[]; remaining?: Map<string, number> }) {
   return (
-    <ul className="legend" aria-label="좌석 범례">
+    <ul className="legend" aria-label={t().seatmap.legend}>
       {grades.map((g, i) => (
         <li key={g.code}>
           <span className={`swatch g${i}`} aria-hidden="true" />
           {g.name} {won(g.price)}
-          {remaining && <span className="legend__left"> · 잔여 {remaining.get(g.code) ?? 0}</span>}
+          {remaining && <span className="legend__left"> · {t().common.remaining(remaining.get(g.code) ?? 0)}</span>}
         </li>
       ))}
-      <li><span className="swatch swatch--picked" aria-hidden="true" />선택한 좌석</li>
-      <li><span className="swatch swatch--taken" aria-hidden="true" />선택할 수 없음</li>
+      <li><span className="swatch swatch--picked" aria-hidden="true" />{t().seatmap.legendPicked}</li>
+      <li><span className="swatch swatch--taken" aria-hidden="true" />{t().seatmap.unavailable}</li>
     </ul>
   );
 }
@@ -341,7 +342,7 @@ export function SeatPreview({ layout }: { layout: SeatLayout }) {
   const aisleSet = new Set(layout.aisleAfter);
   return (
     <div className={`preview pv-${px}`} ref={boxRef}>
-      <div className="preview__stage" aria-hidden="true">무대</div>
+      <div className="preview__stage" aria-hidden="true">{t().seatmap.stage}</div>
       <div className="preview__rows" aria-hidden="true">
         {layout.rows.map((row) => (
           <div className="preview__row" key={row}>

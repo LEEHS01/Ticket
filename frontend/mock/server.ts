@@ -681,6 +681,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const v4 = path === '/banners' || path.startsWith('/notices') || path === '/rankings' || /^\/performances\/\d+\/layout$/.test(path);
   if (v4 && v3Mode) return send(res, 404, fail('NOT_FOUND', '요청한 주소가 없습니다.'));
 
+  if (method === 'GET' && path === '/version') return send(res, 200, { version: 'mock', commit: 'mock', site: 'local' });
   if (method === 'GET' && path === '/banners') return send(res, 200, { banners: BANNERS });
 
   if (method === 'GET' && path === '/notices') {

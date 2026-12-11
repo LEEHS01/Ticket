@@ -1,5 +1,6 @@
 // 티켓 오픈 시각을 캘린더 파일(.ics)로 내려받는다. 서버 없이 브라우저에서 만든다(03 문서 4.4).
 import type { ShowSummary } from './api';
+import { t } from './i18n';
 
 const icsDate = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
@@ -18,13 +19,13 @@ export function downloadOpenIcs(s: Pick<ShowSummary, 'id' | 'title' | 'venue' | 
     `DTSTAMP:${icsDate(new Date().toISOString())}`,
     `DTSTART:${start}`,
     `DTEND:${end}`,
-    `SUMMARY:${esc(`티켓 오픈: ${s.title}`)}`,
+    `SUMMARY:${esc(t().open.icsSummary(s.title))}`,
     `DESCRIPTION:${esc(`${s.venue}\n${url}`)}`,
     `URL:${url}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT10M',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${esc('10분 뒤 티켓이 열려요')}`,
+    `DESCRIPTION:${esc(t().open.icsAlarm)}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',

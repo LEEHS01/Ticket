@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api, toApiError, type ApiError, type QueueState, type ShowDetail } from '../api';
 import { anyBooking, clearBooking, getBooking, setAdmitted, startBooking } from '../booking';
-import { shortDateTime } from '../format';
+import { num, shortDateTime } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Illust, retryDelayMs, retryWaitSec, Notice, readNotice, Spinner, useCountdown, usePoller } from '../components/bits';
 import { PosterArt } from '../components/PosterArt';
+import { t } from '../i18n';
 
 /** 숨겨진 탭의 대기 상태 확인 간격. 서버는 30초 동안 폴링이 없으면 대기열에서 뺀다(계약 3.2.1). */
 const HIDDEN_POLL_MS = 10_000;
@@ -33,8 +34,8 @@ export function QueuePage() {
   const enterRef = useRef<Promise<QueueState> | null>(null);
   const [storedShowId] = useState(() => getBooking(perfId)?.showId ?? null);
   const showId = typeof stateShowId === 'number' ? stateShowId : storedShowId;
-  usePageTitle('입장 대기');
-  useBookingChrome('queue', '입장 대기', null);
+  usePageTitle(t().queue.title);
+  useBookingChrome('queue', t().queue.title, null);
 
   const goSeats = () => navigate(`/book/${perfId}/seats`, { replace: true });
 
@@ -163,8 +164,8 @@ export function QueuePage() {
           {phase.kind === 'entering' && (
             <div className="qbox__state">
               <Illust name="illust-queue" icon="hourglass" />
-              <h1 className="qbox__h" tabIndex={-1}>대기열에 들어가는 중</h1>
-              <p className="qbox__wait" role="status"><Spinner /> 잠시만 기다려 주세요</p>
+              <h1 className="qbox__h" tabIndex={-1}>{t().queue.entering}</h1>
+              <p className="qbox__wait" role="status"><Spinner /> {t().queue.pleaseWait}</p>
             </div>
           )}
 
@@ -174,60 +175,60 @@ export function QueuePage() {
               {phase.position === 0 ? (
                 // 앞에 기다리는 사람은 없지만 입장 인원이 꽉 차 자리가 나기를 기다리는 상태
                 <>
-                  <h1 className="qbox__h" tabIndex={-1}>곧 입장해요</h1>
-                  <p className="qbox__soon" aria-live="polite">좌석 화면에 있는 관객 중 한 명이 나가면 바로 들어가요</p>
+                  <h1 className="qbox__h" tabIndex={-1}>{t().queue.soon}</h1>
+                  <p className="qbox__soon" aria-live="polite">{t().queue.soonBody}</p>
                   <span className="qbar"><span className="qbar__fill qbar__fill--full" /></span>
                 </>
               ) : (
                 <>
-                  <h1 className="qbox__h" tabIndex={-1}>입장 순서를 기다리고 있어요</h1>
+                  <h1 className="qbox__h" tabIndex={-1}>{t().queue.waiting}</h1>
                   {phase.position > 0 ? (
                     <>
                       <p className="qbox__pos" aria-live="polite">
-                        <span className="qbox__label">내 앞에</span>
-                        <span className="qbox__n">{phase.position.toLocaleString('ko-KR')}</span>
-                        <span className="qbox__label">명</span>
+                        <span className="qbox__label">{t().queue.aheadBefore}</span>
+                        <span className="qbox__n">{num(phase.position)}</span>
+                        <span className="qbox__label">{t().queue.aheadAfter}</span>
                       </p>
                       <progress
                         className="qbar"
                         max={Math.max(1, phase.first)}
                         value={Math.max(0, phase.first - phase.position)}
-                        aria-label="대기 진행"
+                        aria-label={t().queue.progress}
                       />
                     </>
                   ) : (
-                    <p className="qbox__wait" role="status"><Spinner /> 순서를 확인하는 중</p>
+                    <p className="qbox__wait" role="status"><Spinner /> {t().queue.checking}</p>
                   )}
                 </>
               )}
               {trouble && (
                 <Notice
                   tone="warn"
-                  title="잠시 후 다시 시도할게요"
+                  title={t().common.retryLaterAuto}
                   className="qbox__notice"
-                  actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>지금 다시 시도</button>}
+                  actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>{t().common.retryNow}</button>}
                 >
                   <p>{trouble.message}</p>
-                  <p>순서는 그대로예요. 화면을 닫지 말고 기다려 주세요.</p>
+                  <p>{t().queue.keepPlace}</p>
                 </Notice>
               )}
               <ul className="qbox__tips">
-                <li>이 화면을 닫거나 30초 넘게 연결이 끊기면 순서를 잃어요</li>
-                <li>새로 고쳐도 순서는 그대로예요</li>
-                <li>차례가 되면 좌석 선택 화면으로 자동으로 넘어가요</li>
+                <li>{t().queue.tip1}</li>
+                <li>{t().queue.tip2}</li>
+                <li>{t().queue.tip3}</li>
               </ul>
-              <button type="button" className="btn btn--line btn--m qbox__leave" onClick={() => void leave()}>대기 그만두기</button>
+              <button type="button" className="btn btn--line btn--m qbox__leave" onClick={() => void leave()}>{t().queue.leave}</button>
             </div>
           )}
 
           {phase.kind === 'expired' && (
             <div className="qbox__state">
               <Illust name="illust-queue" icon="clock" />
-              <h1 className="qbox__h" tabIndex={-1}>대기 시간이 지났어요</h1>
-              <p className="qbox__soon">순서 확인이 한동안 끊겨 대기열에서 빠졌어요. 다시 줄을 서면 맨 뒤에서 시작해요.</p>
+              <h1 className="qbox__h" tabIndex={-1}>{t().queue.expired}</h1>
+              <p className="qbox__soon">{t().queue.expiredBody}</p>
               <div className="qbox__actions">
-                <button type="button" className="btn btn--primary btn--m" onClick={retryEnter}>다시 줄 서기</button>
-                <Link className="btn btn--line btn--m" to={back}>공연 정보로</Link>
+                <button type="button" className="btn btn--primary btn--m" onClick={retryEnter}>{t().queue.rejoin}</button>
+                <Link className="btn btn--line btn--m" to={back}>{t().common.toShowInfo}</Link>
               </div>
             </div>
           )}
@@ -242,26 +243,26 @@ export function QueuePage() {
 function EnterError({ error, back, onRetry }: { error: ApiError; back: string; onRetry: () => void }) {
   const wait = useCountdown(retryWaitSec(error), error);
   const titles: Record<string, string> = {
-    NOT_ON_SALE: '지금은 예매할 수 없는 회차예요',
-    SOLD_OUT: '매진된 회차예요',
-    PERFORMANCE_NOT_FOUND: '회차를 찾을 수 없어요',
-    RATE_LIMITED: '요청이 잠시 막혔어요',
+    NOT_ON_SALE: t().queue.errNotOnSale,
+    SOLD_OUT: t().queue.errSoldOut,
+    PERFORMANCE_NOT_FOUND: t().queue.errNoPerf,
+    RATE_LIMITED: t().common.blocked,
   };
   const retryable = error.isRetryable;
-  const title = titles[error.code] ?? (error.isServerTrouble ? '잠시 후 다시 시도해 주세요' : '대기열에 들어가지 못했어요');
+  const title = titles[error.code] ?? (error.isServerTrouble ? t().common.tryLater : t().queue.errFailed);
   return (
     <div className="qbox__state">
       <h1 className="qbox__h" tabIndex={-1}>{title}</h1>
       <Notice tone={retryable ? 'error' : 'warn'} title={error.message} requestId={error.supportId} className="qbox__notice">
-        {error.code === 'SOLD_OUT' && <p>다른 날짜나 회차를 골라 보세요.</p>}
+        {error.code === 'SOLD_OUT' && <p>{t().queue.otherDates}</p>}
       </Notice>
       <div className="qbox__actions">
         {retryable && (
           <button type="button" className="btn btn--primary btn--m" onClick={onRetry} disabled={wait > 0}>
-            {wait > 0 ? `${wait}초 뒤에 다시 시도` : '다시 시도'}
+            {wait > 0 ? t().common.retryIn(wait) : t().common.retry}
           </button>
         )}
-        <Link className="btn btn--line btn--m" to={back}>공연 정보로</Link>
+        <Link className="btn btn--line btn--m" to={back}>{t().common.toShowInfo}</Link>
       </div>
     </div>
   );

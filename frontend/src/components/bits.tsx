@@ -3,6 +3,7 @@ import illusts from 'virtual:illust-images';
 import type { ApiError, SaleStatus, ShowSummary } from '../api';
 import { dDayLabel } from '../format';
 import { Icon, type IconName } from './Icon';
+import { t } from '../i18n';
 
 // ── 페이지 안 알림 상자(오류·경고·안내) ──
 type NoticeTone = 'error' | 'warn' | 'info';
@@ -32,7 +33,7 @@ export function Notice({
       <div className="alert__main">
         <p className="alert__title">{title}</p>
         {children && <div className="alert__body">{children}</div>}
-        {requestId && <p className="alert__rid">요청 번호 {requestId}</p>}
+        {requestId && <p className="alert__rid">{t().common.requestId(requestId)}</p>}
         {actions && <div className="alert__actions">{actions}</div>}
       </div>
     </div>
@@ -58,7 +59,7 @@ export function LoadError({ error, onRetry, title }: { error: ApiError; onRetry:
       requestId={error.supportId}
       actions={
         <button type="button" className="btn btn--line btn--s" onClick={onRetry} disabled={wait > 0}>
-          {wait > 0 ? `${wait}초 뒤에 다시 불러오기` : '다시 불러오기'}
+          {wait > 0 ? t().common.reloadIn(wait) : t().common.reload}
         </button>
       }
     >
@@ -84,11 +85,11 @@ export function statusBadges(s: Pick<ShowSummary, 'status' | 'saleOpensAt' | 're
   const out: { kind: BadgeKind; label: string }[] = [];
   if (s.status === 'UPCOMING') {
     const d = dDayLabel(s.saleOpensAt);
-    out.push(d ? { kind: 'dday', label: d } : { kind: 'upcoming', label: '오픈 예정' });
+    out.push(d ? { kind: 'dday', label: d } : { kind: 'upcoming', label: t().status.UPCOMING });
   }
-  if (isAlmostSoldOut(s)) out.push({ kind: 'hot', label: '매진 임박' });
-  if (s.status === 'SOLD_OUT') out.push({ kind: 'soldout', label: '매진' });
-  if (s.status === 'CLOSED') out.push({ kind: 'closed', label: '판매 종료' });
+  if (isAlmostSoldOut(s)) out.push({ kind: 'hot', label: t().status.almostSoldOut });
+  if (s.status === 'SOLD_OUT') out.push({ kind: 'soldout', label: t().status.SOLD_OUT });
+  if (s.status === 'CLOSED') out.push({ kind: 'closed', label: t().status.CLOSED });
   return out.slice(0, 2);
 }
 

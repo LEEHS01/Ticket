@@ -1,6 +1,6 @@
 import { useId, useMemo, type ReactElement } from 'react';
 import type { Genre, Poster as PosterSpec } from '../api';
-import { GENRE_LABEL } from '../format';
+import { genreLabel } from '../format';
 
 /**
  * 생성형 포스터. API의 poster { seed, hue }와 제목·장르만으로 리소(공판화) 인쇄 느낌의 포스터를 그린다.
@@ -131,7 +131,7 @@ export function Poster({ poster, title, genre, bare = false, className, label }:
       {!bare && (
         <>
           <text x="20" y="34" className="poster__genre" fill={art.dark}>
-            {GENRE_LABEL[genre]}
+            {genreLabel(genre)}
           </text>
           <g className="poster__ink">
             {lines.ls.map((l, i) => (

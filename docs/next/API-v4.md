@@ -88,6 +88,17 @@ type Reservation = /* v3 */ & { paymentMethod: PaymentMethod };
 | `GET /api/rankings` | query: `genre?`(Genre), `period?`(`DAILY` \| `WEEKLY` \| `ALL`, 기본 `WEEKLY`) | `200 { rankedAt: string, period, items: RankingItem[] }` 최대 20개. 해당 기간 판매가 0인 공연은 제외 | `400 VALIDATION_ERROR` |
 | `GET /api/performances/:id/layout` | — | `200 SeatLayout` | `404 PERFORMANCE_NOT_FOUND` |
 
+**버전 조회 (2026-12-11 변경, 토큰·로그인 불필요)**
+
+| 메서드·경로 | 요청 | 성공 | 실패 |
+|---|---|---|---|
+| `GET /api/version` | — | `200 { version: string, commit: string, site: string }` | — |
+
+- 원래 `{ version }`만 주던 주소에 `commit`과 `site`를 더했다(기존 필드는 그대로라 `version`만 읽던 스크립트는 영향이 없다).
+- `version`은 이미지 빌드 인자 `APP_VERSION`, `commit`은 `APP_COMMIT`(git 짧은 해시), `site`는 실행 환경 변수 `SITE_NAME`(예: `aws-seoul`, `azure-koreacentral`)이다. 값이 없거나 비어 있으면 차례로 `dev`, `dev`, `local`.
+- DB·Redis를 보지 않는다. 화면 하단의 버전 표시가 화면을 옮길 때와 30초마다 이 주소를 부른다. 실패해도 화면은 그대로 뜨고 그 칸만 "알 수 없음"으로 나온다.
+- 오류 문구(`error.message`)는 한국어 고정이다. 화면이 한국어가 아닐 때는 프론트가 `error.code`로 자기 사전의 문구를 골라 보여 준다(백엔드는 바뀌지 않음).
+
 - 랭킹의 판매량은 기간 안에 확정된 예매의 좌석 수(취소 제외)다. `DAILY`는 최근 24시간, `WEEKLY`는 최근 7일, `ALL`은 전체. `share`는 같은 조건(장르·기간)의 전체 판매 좌석 수에 대한 비율이다.
 - `GET /api/performances/:id/layout`은 좌석 상태를 주지 않으므로 대기열 토큰이 필요 없다. 판매·선점 여부가 새어 나가면 안 된다.
 - v3의 `ShowSummary.rank`와 `GET /api/shows?sort=ranking`은 그대로 둔다(전체 기간 기준).

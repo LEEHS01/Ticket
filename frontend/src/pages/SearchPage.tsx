@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Genre, SaleStatus, ShowSummary } from '../api';
 import { useRanking, useSearch, useShowList } from '../data';
-import { GENRE_LABEL, GENRES } from '../format';
+import { genreLabel, GENRES, statusLabel } from '../format';
 import { pushRecent } from '../recent';
 import { usePageTitle } from '../shell';
 import { EmptyState, Illust, LoadError } from '../components/bits';
@@ -12,19 +12,12 @@ import { MoreGrid } from '../components/MoreGrid';
 import { Sheet } from '../components/overlay';
 import { SearchBox } from '../components/SearchBox';
 import { SortSelect } from './sections';
+import { t } from '../i18n';
 
 type SearchSort = 'relevance' | 'date' | 'popular' | 'price';
-const SEARCH_SORT: Record<SearchSort, string> = {
-  relevance: '정확도순',
-  date: '공연 가까운 순',
-  popular: '인기순',
-  price: '낮은 가격순',
-};
-const STATUSES: { value: SaleStatus; label: string }[] = [
-  { value: 'ON_SALE', label: '판매 중' },
-  { value: 'UPCOMING', label: '오픈 예정' },
-  { value: 'CLOSED', label: '판매 종료' },
-];
+const SEARCH_SORT_KEYS: SearchSort[] = ['relevance', 'date', 'popular', 'price'];
+const searchSort = () => Object.fromEntries(SEARCH_SORT_KEYS.map((k) => [k, t().sortLabel[k]])) as Record<SearchSort, string>;
+const STATUSES: { value: SaleStatus }[] = [{ value: 'ON_SALE' }, { value: 'UPCOMING' }, { value: 'CLOSED' }];
 
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : []);
 
@@ -39,9 +32,9 @@ export function SearchPage() {
   const genres = list(params.get('genre')).filter((g): g is Genre => (GENRES as string[]).includes(g));
   const regions = list(params.get('region'));
   const sortParam = params.get('sort');
-  const sort: SearchSort = sortParam && sortParam in SEARCH_SORT ? (sortParam as SearchSort) : 'relevance';
+  const sort: SearchSort = sortParam && (SEARCH_SORT_KEYS as string[]).includes(sortParam) ? (sortParam as SearchSort) : 'relevance';
   const [sheet, setSheet] = useState(false);
-  usePageTitle(q ? `‘${q}’ 검색 결과` : '검색');
+  usePageTitle(q ? t().search.resultsFor(q) : t().search.title);
 
   useEffect(() => {
     if (q) pushRecent(q);
@@ -99,37 +92,37 @@ export function SearchPage() {
 
         {!q ? (
           <>
-            <h1 className="sr-only" tabIndex={-1}>검색</h1>
+            <h1 className="sr-only" tabIndex={-1}>{t().search.title}</h1>
             <NoQuery />
           </>
         ) : (
           <>
             <div className="sr-head">
               <h1 className="sr-head__title" tabIndex={-1}>
-                ‘{q}’ 검색 결과
-                {res.kind === 'ready' && <span className="sr-head__count">{results.length}개</span>}
+                {t().search.resultsFor(q)}
+                {res.kind === 'ready' && <span className="sr-head__count">{t().search.count(results.length)}</span>}
               </h1>
               <div className="sr-head__tools">
                 <button type="button" className="btn btn--line btn--s sr-head__filter" onClick={() => setSheet(true)}>
-                  필터 <Icon name="filter" size={16} />
+                  {t().search.filter} <Icon name="filter" size={16} />
                   {filterCount > 0 && <span className="sr-head__fcount">{filterCount}</span>}
                 </button>
-                <SortSelect value={sort} options={SEARCH_SORT} onChange={(v) => update('sort', v === 'relevance' ? null : v)} />
+                <SortSelect value={sort} options={searchSort()} onChange={(v) => update('sort', v === 'relevance' ? null : v)} />
               </div>
             </div>
 
             <div className="sr">
-              <aside className="sr__filters" aria-label="검색 필터">{filters}</aside>
+              <aside className="sr__filters" aria-label={t().search.filtersAria}>{filters}</aside>
               <div className="sr__results">
                 {filterCount > 0 && (
                   <div className="sr__applied">
-                    <span className="sr-only">적용한 필터:</span>
+                    <span className="sr-only">{t().search.applied}</span>
                     {[
-                      ...genres.map((g) => ({ key: 'genre' as const, v: g, label: GENRE_LABEL[g], cur: genres })),
-                      ...statuses.map((s) => ({ key: 'status' as const, v: s, label: STATUSES.find((x) => x.value === s)!.label, cur: statuses })),
+                      ...genres.map((g) => ({ key: 'genre' as const, v: g, label: genreLabel(g), cur: genres })),
+                      ...statuses.map((s) => ({ key: 'status' as const, v: s, label: statusLabel(s), cur: statuses })),
                       ...regions.map((r) => ({ key: 'region' as const, v: r, label: r, cur: regions })),
                     ].map((f) => (
-                      <button key={`${f.key}-${f.v}`} type="button" className="chip is-on" onClick={() => toggle(f.key, f.cur, f.v)} aria-label={`${f.label} 필터 빼기`}>
+                      <button key={`${f.key}-${f.v}`} type="button" className="chip is-on" onClick={() => toggle(f.key, f.cur, f.v)} aria-label={t().search.removeFilter(f.label)}>
                         {f.label}
                         <Icon name="close" size={14} className="chip__x" />
                       </button>
@@ -137,7 +130,7 @@ export function SearchPage() {
                   </div>
                 )}
                 {res.kind === 'loading' && <GridSkeleton count={8} compact />}
-                {res.kind === 'error' && <LoadError error={res.error} onRetry={retry} title="검색하지 못했어요" />}
+                {res.kind === 'error' && <LoadError error={res.error} onRetry={retry} title={t().search.failed} />}
                 {res.kind === 'ready' &&
                   (results.length === 0 ? (
                     <NoResult q={q} filtered={filterCount > 0 && all.length > 0} onReset={reset} />
@@ -146,7 +139,7 @@ export function SearchPage() {
                       compact
                       items={results}
                       resetKey={params.toString()}
-                      label="검색 결과"
+                      label={t().search.results}
                       render={(s, i) => <li key={s.id}><PosterCard show={s} eager={i < EAGER_COUNT} /></li>}
                     />
                   ))}
@@ -156,10 +149,10 @@ export function SearchPage() {
             <Sheet
               open={sheet}
               onClose={() => setSheet(false)}
-              title="필터"
+              title={t().search.filter}
               footer={
                 <button type="button" className="btn btn--primary btn--l btn--block" onClick={() => setSheet(false)}>
-                  결과 {results.length}개 보기
+                  {t().search.showResults(results.length)}
                 </button>
               }
             >
@@ -221,20 +214,20 @@ function Filters({
   return (
     <div className="filters">
       <div className="filters__head">
-        <p className="filters__title">필터</p>
+        <p className="filters__title">{t().search.filter}</p>
         <button type="button" className="text-btn" onClick={onReset} disabled={count === 0}>
-          <Icon name="reset" size={14} /> 초기화
+          <Icon name="reset" size={14} /> {t().search.reset}
         </button>
       </div>
-      <FilterGroup title="판매 상태">
-        {STATUSES.map((s) => <CheckChip key={s.value} on={statuses.includes(s.value)} label={s.label} onClick={() => onToggle('status', statuses, s.value)} />)}
+      <FilterGroup title={t().common.saleStatus}>
+        {STATUSES.map((s) => <CheckChip key={s.value} on={statuses.includes(s.value)} label={statusLabel(s.value)} onClick={() => onToggle('status', statuses, s.value)} />)}
       </FilterGroup>
-      <FilterGroup title="장르">
-        {GENRES.map((g) => <CheckChip key={g} on={genres.includes(g)} label={GENRE_LABEL[g]} onClick={() => onToggle('genre', genres, g)} />)}
+      <FilterGroup title={t().common.genre}>
+        {GENRES.map((g) => <CheckChip key={g} on={genres.includes(g)} label={genreLabel(g)} onClick={() => onToggle('genre', genres, g)} />)}
       </FilterGroup>
       {/* 지역은 지역 데이터(v4 region)가 있을 때만 */}
       {regionOptions.length > 0 && (
-        <FilterGroup title="지역">
+        <FilterGroup title={t().search.region}>
           {regionOptions.map((r) => <CheckChip key={r} on={regions.includes(r)} label={r} onClick={() => onToggle('region', regions, r)} />)}
         </FilterGroup>
       )}
@@ -251,7 +244,7 @@ function Popular({ title }: { title: string }) {
   if (items.length === 0) return null;
   return (
     <section className="sec sr__popular" aria-labelledby="pop-h">
-      <SectionHead id="pop-h" title={title} more={{ to: '/ranking', label: '랭킹 전체보기' }} />
+      <SectionHead id="pop-h" title={title} more={{ to: '/ranking', label: t().rank.viewAll }} />
       <Rail label={title}>
         {items.map((s, i) => <li key={s.id}><PosterCard show={s} rank={i + 1} eager /></li>)}
       </Rail>
@@ -264,17 +257,17 @@ function NoResult({ q, filtered, onReset }: { q: string; filtered: boolean; onRe
     <>
       <div className="empty">
         <Illust name="illust-empty" icon="search" />
-        <p className="empty__title">{filtered ? '필터에 맞는 공연이 없어요' : `‘${q}’와 맞는 공연이 없어요`}</p>
+        <p className="empty__title">{filtered ? t().search.noneFiltered : t().search.noneFor(q)}</p>
         <div className="empty__body">
-          <p>{filtered ? '필터를 줄이거나 초기화해 보세요.' : '공연 이름이나 공연장 이름의 일부로 찾아보세요.'}</p>
+          <p>{filtered ? t().search.hintFiltered : t().search.hintQuery}</p>
         </div>
         {filtered && (
           <div className="empty__actions">
-            <button type="button" className="btn btn--line btn--m" onClick={onReset}>필터 초기화</button>
+            <button type="button" className="btn btn--line btn--m" onClick={onReset}>{t().search.resetFilters}</button>
           </div>
         )}
       </div>
-      <Popular title="지금 많이 보는 공연" />
+      <Popular title={t().rank.popularNow} />
     </>
   );
 }
@@ -283,10 +276,10 @@ function NoResult({ q, filtered, onReset }: { q: string; filtered: boolean; onRe
 function NoQuery() {
   return (
     <div className="sr__noq">
-      <EmptyState title="찾고 싶은 공연이 있나요?" icon="search">
-        <p>공연 이름이나 공연장 이름으로 찾아보세요.</p>
+      <EmptyState title={t().search.askTitle} icon="search">
+        <p>{t().search.askBody}</p>
       </EmptyState>
-      <Popular title="많이 찾는 공연" />
+      <Popular title={t().searchBox.popular} />
     </div>
   );
 }

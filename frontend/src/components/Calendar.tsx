@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { PerformanceSummary } from '../api';
-import { dayKey } from '../format';
+import { dayKey, weekdayLong } from '../format';
+import { t } from '../i18n';
 import { Icon } from './Icon';
 
-const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 /**
  * 관람일 달력(03 문서 3.6, 한국 시간 기준).
@@ -44,19 +44,19 @@ export function Calendar({
   return (
     <div className="cal">
       <div className="cal__head">
-        <button type="button" className="icon-btn" onClick={() => setMi(mi - 1)} disabled={mi === 0} aria-label="이전 달">
+        <button type="button" className="icon-btn" onClick={() => setMi(mi - 1)} disabled={mi === 0} aria-label={t().cal.prev}>
           <Icon name="left" size={20} />
         </button>
         <p className="cal__month" aria-live="polite">
-          <span className="sr-only">{y}년 {m}월</span>
+          <span className="sr-only">{t().fmt.yearMonth(y, m)}</span>
           <span aria-hidden="true">{y}.{String(m).padStart(2, '0')}</span>
         </p>
-        <button type="button" className="icon-btn" onClick={() => setMi(mi + 1)} disabled={mi >= months.length - 1} aria-label="다음 달">
+        <button type="button" className="icon-btn" onClick={() => setMi(mi + 1)} disabled={mi >= months.length - 1} aria-label={t().cal.next}>
           <Icon name="right" size={20} />
         </button>
       </div>
-      <div className="cal__grid" role="group" aria-label={`${y}년 ${m}월 관람일`}>
-        {WEEK.map((w, i) => (
+      <div className="cal__grid" role="group" aria-label={t().cal.grid(t().fmt.yearMonth(y, m))}>
+        {t().fmt.weekdays.map((w, i) => (
           <span key={w} className={`cal__dow${i === 0 ? ' is-sun' : ''}`} aria-hidden="true">{w}</span>
         ))}
         {cells.map((d, i) => {
@@ -66,7 +66,7 @@ export function Calendar({
           const isToday = key === today;
           const ps = byDay.get(key);
           const sun = dow === 0 ? ' is-sun' : '';
-          const todayMark = isToday ? <span className="cal__today">오늘</span> : null;
+          const todayMark = isToday ? <span className="cal__today">{t().cal.today}</span> : null;
           if (!ps) {
             return (
               <span key={key} className={`cal__day is-off${sun}`} aria-hidden="true">
@@ -83,7 +83,7 @@ export function Calendar({
               type="button"
               className={`cal__day${open ? ' is-open' : ' is-muted'}${sun}${isSel ? ' is-selected' : ''}`}
               aria-pressed={isSel}
-              aria-label={`${m}월 ${d}일 ${WEEK[dow]}요일${isToday ? ', 오늘' : ''}, 회차 ${ps.length}개${open ? '' : ', 예매 불가'}`}
+              aria-label={t().cal.day(t().cal.monthDay(m, d), weekdayLong(Date.UTC(y, m - 1, d, 3)), isToday, ps.length, open)}
               onClick={() => onSelect(key)}
             >
               <span className="cal__num">{d}</span>

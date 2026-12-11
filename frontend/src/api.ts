@@ -2,6 +2,8 @@
 // 자료형은 docs/ARCHITECTURE.md 4장(v3)과 docs/next/API-v4.md(v4 추가·변경)에 1:1로 맞춘다.
 // v3 백엔드에 붙어도 화면이 깨지지 않도록, v4에서 생긴 필드가 응답에 없으면 여기서 기본값을 채운다(normalize*).
 
+import { getLang, t } from './i18n';
+
 export type Genre = 'CONCERT' | 'MUSICAL' | 'PLAY' | 'CLASSIC';
 export type SaleStatus = 'UPCOMING' | 'ON_SALE' | 'SOLD_OUT' | 'CLOSED';
 
@@ -147,6 +149,9 @@ export type ShowQuery = {
   region?: string;
 };
 
+/** GET /api/version: 지금 응답한 백엔드의 버전·커밋·사이트 이름. 예전 백엔드는 version만 준다 */
+export type BackendVersion = { version: string; commit: string; site: string };
+
 // v3: 계정과 로그인 상태
 export type User = { id: number; email: string; name: string };
 export type AuthState = { user: User | null; csrfToken: string };
@@ -179,6 +184,20 @@ export type ErrorCode =
   | 'BAD_RESPONSE'
   | (string & {});
 
+type ClientError = 'unknown' | 'timeout' | 'offline' | 'unreadable' | 'tooMany' | 'server' | 'http';
+
+/**
+ * 오류 문구를 지금 화면 언어로.
+ * 백엔드의 오류 문구는 한국어로 고정돼 있다. 한국어 화면은 그 문구를 그대로 쓰고(상황별 세부 문구 유지),
+ * 다른 언어에서는 오류 코드로 사전의 문구를 고른다. 사전에 없는 코드는 상태 코드에 맞는 일반 문구로 대신한다.
+ */
+function localizedMessage(code: string, status: number, server: string | undefined, client: ClientError | undefined): string {
+  const e = t().err;
+  if (client) return client === 'http' ? e.http(status) : e[client];
+  if (getLang() === 'ko' && server) return server;
+  return e.code[code] ?? (status === 429 ? e.tooMany : status >= 500 ? e.server : e.http(status));
+}
+
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly status: number;
@@ -188,19 +207,29 @@ export class ApiError extends Error {
 
   constructor(opts: {
     code: ErrorCode;
-    message: string;
+    /** 서버가 준 문구(한국어 고정). 한국어 화면에서만 그대로 쓴다 */
+    message?: string;
+    /** 서버 응답 없이 화면에서 만든 오류의 종류 */
+    client?: ClientError;
     status: number;
     requestId?: string | null;
     retryAfterSec?: number | null;
     details?: unknown;
   }) {
-    super(opts.message);
+    super(opts.message ?? '');
     this.name = 'ApiError';
     this.code = opts.code;
     this.status = opts.status;
     this.requestId = opts.requestId ?? null;
     this.retryAfterSec = opts.retryAfterSec ?? null;
     this.details = opts.details;
+    // message는 읽을 때마다 지금 화면 언어로 만든다(언어를 바꾸면 이미 떠 있는 오류 문구도 따라 바뀐다)
+    const server = opts.message;
+    const client = opts.client;
+    Object.defineProperty(this, 'message', {
+      configurable: true,
+      get: () => localizedMessage(this.code, this.status, server, client),
+    });
   }
 
   /** 서버가 처리했는지 확정할 수 없는 실패 → 예매 확정은 같은 Idempotency-Key로 재시도 */
@@ -235,7 +264,7 @@ export class ApiError extends Error {
 
 export function toApiError(err: unknown): ApiError {
   if (err instanceof ApiError) return err;
-  return new ApiError({ code: 'BAD_RESPONSE', status: 0, message: '알 수 없는 오류가 발생했어요. 페이지를 새로 고쳐 주세요.' });
+  return new ApiError({ code: 'BAD_RESPONSE', status: 0, client: 'unknown' });
 }
 
 export function isAbort(err: unknown): boolean {
@@ -300,9 +329,7 @@ async function rawRequest<T>(path: string, init: Req = {}): Promise<T> {
     throw new ApiError({
       code: 'NETWORK_ERROR',
       status: 0,
-      message: timedOut
-        ? '서버 응답이 10초 넘게 없어 기다리기를 멈췄어요. 연결 상태를 확인하고 다시 시도해 주세요.'
-        : '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+      client: timedOut ? 'timeout' : 'offline',
     });
   } finally {
     window.clearTimeout(timer);
@@ -321,7 +348,7 @@ async function rawRequest<T>(path: string, init: Req = {}): Promise<T> {
 
   if (res.ok) {
     if (data === null && !init.allowEmpty) {
-      throw new ApiError({ code: 'BAD_RESPONSE', status: res.status, message: '서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.' });
+      throw new ApiError({ code: 'BAD_RESPONSE', status: res.status, client: 'unreadable' });
     }
     return data as T;
   }
@@ -341,12 +368,7 @@ async function rawRequest<T>(path: string, init: Req = {}): Promise<T> {
     code: res.status === 429 ? 'RATE_LIMITED' : res.status >= 500 ? 'INTERNAL_ERROR' : 'BAD_RESPONSE',
     status: res.status,
     retryAfterSec,
-    message:
-      res.status === 429
-        ? '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'
-        : res.status >= 500
-          ? '서버가 잠시 요청을 처리하지 못하고 있어요. 잠시 후 다시 시도해 주세요.'
-          : `요청을 처리하지 못했어요(HTTP ${res.status}).`,
+    client: res.status === 429 ? 'tooMany' : res.status >= 500 ? 'server' : 'http',
   });
 }
 
@@ -448,6 +470,12 @@ function normalizeReservation(r: Partially<Reservation, 'paymentMethod'>): Reser
 }
 
 export const api = {
+  // 버전(푸터 표시용). 예전 백엔드처럼 commit·site가 없으면 '-'
+  version(signal?: AbortSignal): Promise<BackendVersion> {
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : '-');
+    return rawRequest<Partial<BackendVersion>>('/version', { signal }).then((v) => ({ version: str(v.version), commit: str(v.commit), site: str(v.site) }));
+  },
+
   // 인증
   async me(): Promise<AuthState> {
     return acceptAuth(await rawRequest<AuthState>('/auth/me'));

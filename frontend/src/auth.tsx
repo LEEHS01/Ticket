@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { api, onAuthState, onUnauthenticated, type User } from './api';
 import { anyBooking, clearBooking } from './booking';
+import { t } from './i18n';
 
 type AuthCtx = {
   /** 앱 시작 시 /auth/me를 받기 전에는 'loading' */
@@ -84,10 +85,10 @@ const isProtected = (path: string) => path.startsWith('/book/') || path === '/my
 function expiredNotice(here: string) {
   return {
     tone: 'warn',
-    title: '로그인이 만료됐어요',
+    title: t().session.expiredTitle,
     message: here.startsWith('/book/')
-      ? '다시 로그인하면 하던 예매 화면으로 돌아가요. 그동안 확보해 둔 좌석은 풀렸을 수 있어요.'
-      : '다시 로그인하면 보던 화면으로 돌아가요.',
+      ? t().session.expiredBooking
+      : t().session.expiredOther,
   };
 }
 
@@ -102,7 +103,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { status, user, expired } = useAuth();
   const location = useLocation();
   if (status === 'loading') {
-    return <p className="page-loading" role="status">로그인 상태를 확인하는 중</p>;
+    return <p className="page-loading" role="status">{t().common.checkingLogin}</p>;
   }
   if (!user) {
     return (
@@ -112,7 +113,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         state={{
           notice: expired
             ? expiredNotice(location.pathname)
-            : { tone: 'info', title: '로그인이 필요해요', message: '로그인하면 이 화면으로 돌아와요.' },
+            : { tone: 'info', title: t().session.needLoginTitle, message: t().session.needLoginBody },
         }}
       />
     );

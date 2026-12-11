@@ -75,8 +75,16 @@ export default defineConfig(async ({ command, mode }) => {
   }
   const csp = productionCsp();
 
+  // 푸터의 버전 표시에 쓰는 값(src/components/SiteMeta.tsx). 환경 변수가 없거나 비어 있어도 빌드는 되고 기본값이 들어간다
+  const buildInfo = {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.VITE_APP_VERSION || 'dev'),
+    'import.meta.env.VITE_APP_COMMIT': JSON.stringify(process.env.VITE_APP_COMMIT || 'dev'),
+    'import.meta.env.VITE_BUILD_TIME': JSON.stringify(process.env.VITE_BUILD_TIME || (command === 'build' ? new Date().toISOString() : 'dev')),
+  };
+
   return {
     plugins,
+    define: buildInfo,
     preview: {
       port: 4173,
       strictPort: true,

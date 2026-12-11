@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { api, type PerformanceSummary, type ShowDetail } from '../api';
 import { loginHref, useAuth } from '../auth';
 import { useIsMobile, useLayout, useResource } from '../data';
-import { dayKey, GENRE_LABEL, GENRE_SLUG, hm, koreanDay, longCountdown, openLabel, periodLabel, won } from '../format';
+import { dayKey, genreLabel, GENRE_SLUG, hm, koreanDay, longCountdown, num, openLabel, periodLabel, won } from '../format';
 import { usePageTitle } from '../shell';
 import { Badge, copyText, EmptyState, LoadError, Notice, readNotice, statusBadges, useSecondsUntil } from '../components/bits';
 import { Calendar } from '../components/Calendar';
@@ -11,13 +11,9 @@ import { Icon } from '../components/Icon';
 import { PosterArt } from '../components/PosterArt';
 import { SeatPreview } from '../components/SeatMap';
 import { Sheet, useToast } from '../components/overlay';
+import { t } from '../i18n';
 
-const TABS = [
-  { id: 'about', label: '공연 소개' },
-  { id: 'cast', label: '출연진' },
-  { id: 'venue', label: '공연장' },
-  { id: 'guide', label: '예매·취소 안내' },
-] as const;
+const TABS = [{ id: 'about' }, { id: 'cast' }, { id: 'venue' }, { id: 'guide' }] as const;
 
 /** 공연 상세(03 문서 4.6). PC: 왼쪽 본문 792 + 오른쪽 고정 예매 상자 360. 모바일: 대표 영역 + 하단 고정 예매 막대 + 하단 판 */
 export function ShowPage() {
@@ -27,19 +23,19 @@ export function ShowPage() {
   const [load, retry] = useResource<ShowDetail>(valid ? `show:${showId}` : null, (signal) => api.getShow(showId, signal));
   const location = useLocation();
   const notice = readNotice(location.state);
-  usePageTitle(load.kind === 'ready' ? load.data.title : '공연 정보');
+  usePageTitle(load.kind === 'ready' ? load.data.title : t().show.title);
 
   if (!valid || (load.kind === 'error' && load.error.code === 'SHOW_NOT_FOUND')) {
     return (
       <div className="page">
         <EmptyState
-          title="찾는 공연이 없어요"
+          title={t().show.notFoundTitle}
           headingLevel="h1"
           illust="illust-404"
           icon="stage"
-          actions={<Link className="btn btn--primary btn--m" to="/">공연 둘러보기</Link>}
+          actions={<Link className="btn btn--primary btn--m" to="/">{t().common.browseShows}</Link>}
         >
-          <p>주소가 잘못됐거나 내려간 공연이에요.</p>
+          <p>{t().show.notFoundBody}</p>
         </EmptyState>
       </div>
     );
@@ -51,8 +47,8 @@ export function ShowPage() {
     return (
       <div className="page">
         <div className="wrap">
-          <h1 className="sr-only" tabIndex={-1}>공연 정보</h1>
-          <LoadError error={load.error} onRetry={retry} title="공연 정보를 불러오지 못했어요" />
+          <h1 className="sr-only" tabIndex={-1}>{t().show.title}</h1>
+          <LoadError error={load.error} onRetry={retry} title={t().show.loadFailed} />
         </div>
       </div>
     );
@@ -64,7 +60,7 @@ export function ShowPage() {
 function DetailSkeleton() {
   return (
     <div className="page page--detail" aria-busy="true">
-      <span className="sr-only" role="status">공연 정보를 불러오는 중</span>
+      <span className="sr-only" role="status">{t().show.loading}</span>
       <div className="wrap detail" aria-hidden="true">
         <div className="detail__main">
           <div className="dtop">
@@ -119,7 +115,7 @@ function useBooker(s: ShowDetail) {
       }
       // 비로그인: 로그인 후 이 공연·이 회차로 돌아오게
       navigate(loginHref(`/shows/${s.id}?perf=${p.id}`), {
-        state: { notice: { tone: 'info', title: '예매하려면 로그인해 주세요', message: '로그인하면 고르던 회차로 돌아와요.' }, booking: true },
+        state: { notice: { tone: 'info', title: t().auth.loginToBook, message: t().auth.loginToBookBody }, booking: true },
       });
     },
     [navigate, s.id, user],
@@ -144,14 +140,14 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
   const badges = statusBadges(s);
 
   const copyLink = () =>
-    void copyText(window.location.origin + `/shows/${s.id}`).then((ok) => toast(ok ? '링크를 복사했어요' : '복사하지 못했어요. 주소창에서 복사해 주세요'));
+    void copyText(window.location.origin + `/shows/${s.id}`).then((ok) => toast(ok ? t().common.linkCopied : t().common.copyFailed));
 
   const info: [string, ReactNode][] = [
-    ['장소', <a href="#venue" className="dinfo__venue">{s.venue}<Icon name="right" size={14} /></a>],
-    ['기간', periodLabel(s.firstStartsAt, s.lastStartsAt)],
-    ['관람 시간', `${s.runningMinutes}분`],
-    ['관람 등급', s.ageRating],
-    ['출연', s.cast.join(', ')],
+    [t().show.place, <a href="#venue" className="dinfo__venue">{s.venue}<Icon name="right" size={14} /></a>],
+    [t().show.period, periodLabel(s.firstStartsAt, s.lastStartsAt)],
+    [t().show.runtime, t().fmt.minutes(s.runningMinutes)],
+    [t().show.rating, s.ageRating],
+    [t().show.cast, s.cast.join(', ')],
   ];
 
   return (
@@ -167,10 +163,10 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
       </div>
 
       <div className="wrap">
-        <nav className="crumbs" aria-label="현재 위치">
-          <Link to="/">홈</Link>
+        <nav className="crumbs" aria-label={t().common.breadcrumb}>
+          <Link to="/">{t().common.home}</Link>
           <Icon name="right" size={12} />
-          <Link to={`/genre/${GENRE_SLUG[s.genre]}`}>{GENRE_LABEL[s.genre]}</Link>
+          <Link to={`/genre/${GENRE_SLUG[s.genre]}`}>{genreLabel(s.genre)}</Link>
         </nav>
         {notice && (
           <div className="detail__notice">
@@ -183,12 +179,12 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
         <div className="detail__main">
           <div className="dtop">
             <div className="dtop__poster">
-              <PosterArt showId={s.id} poster={s.poster} title={s.title} genre={s.genre} size="lg" alt={`${s.title} 포스터`} eager={!mobile} priority={!mobile} />
+              <PosterArt showId={s.id} poster={s.poster} title={s.title} genre={s.genre} size="lg" alt={t().show.posterAlt(s.title)} eager={!mobile} priority={!mobile} />
             </div>
             <div className="dtop__info">
               <div className="badges dtop__badges">
-                <Badge kind="genre">{GENRE_LABEL[s.genre]}</Badge>
-                {s.rank !== null && <Badge kind="rank">{s.rank}위</Badge>}
+                <Badge kind="genre">{genreLabel(s.genre)}</Badge>
+                {s.rank !== null && <Badge kind="rank">{t().rank.nth(s.rank)}</Badge>}
                 {badges.map((b) => <Badge key={b.label} kind={b.kind}>{b.label}</Badge>)}
               </div>
               <h1 className="dtop__title" tabIndex={-1}>{s.title}</h1>
@@ -201,7 +197,7 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
                   </div>
                 ))}
               </dl>
-              <ul className="pricebox" aria-label="가격">
+              <ul className="pricebox" aria-label={t().show.price}>
                 {s.grades.map((g, i) => (
                   <li key={g.code}>
                     <span className={`swatch g${i}`} aria-hidden="true" />
@@ -211,7 +207,7 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
                 ))}
               </ul>
               <button type="button" className="text-btn dtop__copy" onClick={copyLink}>
-                <Icon name="link" size={16} /> 링크 복사
+                <Icon name="link" size={16} /> {t().common.copyLink}
               </button>
             </div>
           </div>
@@ -219,12 +215,12 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
           <DetailTabs />
 
           <section id="about" className="dsec" aria-labelledby="about-h">
-            <h2 id="about-h" className="dsec__title">공연 소개</h2>
+            <h2 id="about-h" className="dsec__title">{t().show.tabs.about}</h2>
             <p className="dsec__prose">{s.description}</p>
           </section>
 
           <section id="cast" className="dsec" aria-labelledby="cast-h">
-            <h2 id="cast-h" className="dsec__title">출연진</h2>
+            <h2 id="cast-h" className="dsec__title">{t().show.tabs.cast}</h2>
             <ul className="cast">
               {s.cast.map((c) => (
                 <li key={c} className="cast__item">
@@ -236,37 +232,37 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
           </section>
 
           <section id="venue" className="dsec" aria-labelledby="venue-h">
-            <h2 id="venue-h" className="dsec__title">공연장</h2>
+            <h2 id="venue-h" className="dsec__title">{t().show.tabs.venue}</h2>
             <p className="venue__line">
               <strong className="venue__name">{s.venueInfo.name}</strong>
               {s.venueInfo.region && <span> · {s.venueInfo.region}</span>}
-              {s.venueInfo.seatCount > 0 && <span> · 총 {s.venueInfo.seatCount.toLocaleString('ko-KR')}석</span>}
+              {s.venueInfo.seatCount > 0 && <span> · {t().show.totalSeats(num(s.venueInfo.seatCount))}</span>}
             </p>
             <VenuePreview performanceId={s.performances[0]?.id ?? null} />
           </section>
 
           <section id="guide" className="dsec" aria-labelledby="guide-h">
-            <h2 id="guide-h" className="dsec__title">예매·취소 안내</h2>
+            <h2 id="guide-h" className="dsec__title">{t().show.tabs.guide}</h2>
             <ul className="bullets">
               {s.notices.map((n) => <li key={n}>{n}</li>)}
             </ul>
             <table className="ctable">
-              <caption className="sr-only">취소 안내</caption>
+              <caption className="sr-only">{t().show.cancelCaption}</caption>
               <thead>
-                <tr><th scope="col">취소 가능 시점</th><th scope="col">수수료</th></tr>
+                <tr><th scope="col">{t().cancelTable.when}</th><th scope="col">{t().cancelTable.fee}</th></tr>
               </thead>
               <tbody>
-                <tr><td>예매 후 ~ 회차 시작 전</td><td>없음</td></tr>
-                <tr><td>회차 시작 이후</td><td>취소할 수 없음</td></tr>
+                <tr><td>{t().cancelTable.before}</td><td>{t().cancelTable.none}</td></tr>
+                <tr><td>{t().cancelTable.after}</td><td>{t().cancelTable.impossible}</td></tr>
               </tbody>
             </table>
-            <p className="ctable__note">실습 서비스라 실제 결제·환불은 일어나지 않아요. 취소는 내 예매에서 할 수 있어요.</p>
+            <p className="ctable__note">{t().show.guideNote}</p>
           </section>
         </div>
 
         <aside className="detail__aside" aria-labelledby="booker-h">
           <div className="booker">
-            <h2 id="booker-h" className="booker__title">관람일</h2>
+            <h2 id="booker-h" className="booker__title">{t().show.date}</h2>
             <BookerBody show={s} booker={booker} onReload={onReload} />
           </div>
         </aside>
@@ -279,7 +275,7 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
       <Sheet
         open={sheet}
         onClose={() => setSheet(false)}
-        title="관람일·회차 선택"
+        title={t().show.pickSheet}
         footer={booker.perf && <BookButton show={s} perf={booker.perf} booker={booker} onReload={onReload} compact />}
       >
         <BookerBody show={s} booker={booker} onReload={onReload} inSheet />
@@ -304,31 +300,31 @@ function DetailTabs() {
     );
     els.forEach((e) => io.observe(e));
     const hash = window.location.hash.slice(1);
-    if (TABS.some((t) => t.id === hash)) {
+    if (TABS.some((x) => x.id === hash)) {
       setActive(hash);
       requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView());
     }
     return () => io.disconnect();
   }, []);
   return (
-    <nav className="dtabs" aria-label="공연 정보">
+    <nav className="dtabs" aria-label={t().show.title}>
       <div className="tabs dtabs__inner">
-        {TABS.map((t) => (
+        {TABS.map((tb) => (
           <a
-            key={t.id}
-            href={`#${t.id}`}
-            className={`tab${active === t.id ? ' is-active' : ''}`}
-            aria-current={active === t.id ? 'location' : undefined}
+            key={tb.id}
+            href={`#${tb.id}`}
+            className={`tab${active === tb.id ? ' is-active' : ''}`}
+            aria-current={active === tb.id ? 'location' : undefined}
             onClick={(e) => {
               e.preventDefault();
               clicking.current = Date.now() + 800;
-              setActive(t.id);
+              setActive(tb.id);
               const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-              document.getElementById(t.id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
-              window.history.replaceState(window.history.state, '', `#${t.id}`);
+              document.getElementById(tb.id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+              window.history.replaceState(window.history.state, '', `#${tb.id}`);
             }}
           >
-            {t.label}
+            {t().show.tabs[tb.id]}
           </a>
         ))}
       </div>
@@ -343,24 +339,24 @@ function VenuePreview({ performanceId }: { performanceId: number | null }) {
   return (
     <figure className="venue__preview">
       <SeatPreview layout={layout.data} />
-      <figcaption className="venue__cap">좌석 배치 미리보기 · 실제 남은 좌석은 예매 단계에서 확인할 수 있어요</figcaption>
+      <figcaption className="venue__cap">{t().show.previewCap}</figcaption>
     </figure>
   );
 }
 
 function BookerBody({ show: s, booker, onReload, inSheet = false }: { show: ShowDetail; booker: Booker; onReload: () => void; inSheet?: boolean }) {
-  if (s.performances.length === 0) return <p className="booker__none">등록된 회차가 없어요.</p>;
+  if (s.performances.length === 0) return <p className="booker__none">{t().show.noPerfs}</p>;
   const dayLabel = booker.day ? koreanDay(`${booker.day}T12:00:00+09:00`) : '';
   return (
     <div className="booker__body">
       <Calendar performances={s.performances} selected={booker.day} onSelect={booker.pickDay} />
       <hr className="booker__line" />
       <div className="booker__head">
-        <h3 className="booker__subtitle">회차</h3>
+        <h3 className="booker__subtitle">{t().show.times}</h3>
         <span className="booker__day">{dayLabel}</span>
       </div>
       <fieldset className="times">
-        <legend className="sr-only">{dayLabel} 회차</legend>
+        <legend className="sr-only">{t().show.timesOf(dayLabel)}</legend>
         {booker.dayPerfs.map((p) => {
           const n = s.performances.filter((x) => dayKey(x.startsAt) === dayKey(p.startsAt)).indexOf(p) + 1;
           const left = p.remainingByGrade.reduce((a, g) => a + g.remaining, 0);
@@ -374,15 +370,15 @@ function BookerBody({ show: s, booker, onReload, inSheet = false }: { show: Show
                 disabled={off}
                 onChange={() => booker.setPerfId(p.id)}
               />
-              <span className="time-btn__name">{n}회 {hm(p.startsAt)}</span>
+              <span className="time-btn__name">{t().show.nth(n, hm(p.startsAt))}</span>
               {p.status === 'SOLD_OUT' ? (
-                <span className="time-btn__left time-btn__left--none">매진</span>
+                <span className="time-btn__left time-btn__left--none">{t().status.SOLD_OUT}</span>
               ) : p.status === 'CLOSED' ? (
-                <span className="time-btn__left">판매 종료</span>
+                <span className="time-btn__left">{t().status.CLOSED}</span>
               ) : p.status === 'UPCOMING' ? (
-                <span className="time-btn__left">오픈 예정</span>
+                <span className="time-btn__left">{t().status.UPCOMING}</span>
               ) : (
-                <span className="time-btn__left">잔여 {left}석</span>
+                <span className="time-btn__left">{t().show.leftSeats(left)}</span>
               )}
             </label>
           );
@@ -398,11 +394,11 @@ function Remaining({ perf, show }: { perf: PerformanceSummary; show: ShowDetail 
   return (
     <div className="remain">
       <div className="remain__head">
-        <h3 className="remain__title">등급별 잔여석</h3>
+        <h3 className="remain__title">{t().show.remainByGrade}</h3>
         <span className="info-tip" tabIndex={0} aria-describedby={`tip-${perf.id}`}>
           <Icon name="info" size={16} />
-          <span className="sr-only">잔여석 안내</span>
-          <span className="info-tip__bubble" role="tooltip" id={`tip-${perf.id}`}>판매된 좌석만 뺀 수예요. 좌석 화면에서 더 적을 수 있어요.</span>
+          <span className="sr-only">{t().show.remainTip}</span>
+          <span className="info-tip__bubble" role="tooltip" id={`tip-${perf.id}`}>{t().show.remainTipBody}</span>
         </span>
       </div>
       <ul className="remain__list">
@@ -414,7 +410,7 @@ function Remaining({ perf, show }: { perf: PerformanceSummary; show: ShowDetail 
               <span className={`swatch g${i}`} aria-hidden="true" />
               <span className="remain__name">{g.name}</span>
               <span className="remain__price">{won(g.price)}</span>
-              <span className={`remain__n${left === 0 ? ' is-none' : ''}`}>{left === 0 ? '매진' : `${left}석`}</span>
+              <span className={`remain__n${left === 0 ? ' is-none' : ''}`}>{left === 0 ? t().status.SOLD_OUT : t().show.nSeats(left)}</span>
             </li>
           );
         })}
@@ -435,7 +431,7 @@ function OpenCountdown({ at, onOpen }: { at: string; onOpen: () => void }) {
   if (left === null) return null;
   return (
     <p className="booker__count" role="timer" aria-live="off">
-      오픈까지 <span className="tnum">{longCountdown(left)}</span>
+      {t().show.untilOpen} <span className="tnum">{longCountdown(left)}</span>
     </p>
   );
 }
@@ -445,17 +441,17 @@ function BookButton({ show: s, perf, booker, onReload, compact = false }: { show
   let note: ReactNode = null;
   let top: ReactNode = null;
   if (perf.status === 'ON_SALE') {
-    button = <button type="button" className="btn btn--primary btn--l btn--block" onClick={() => booker.book(perf)}>예매하기</button>;
-    note = booker.loggedIn ? `1인 최대 ${s.maxSeatsPerBooking}매` : '로그인 후 예매할 수 있어요';
+    button = <button type="button" className="btn btn--primary btn--l btn--block" onClick={() => booker.book(perf)}>{t().common.bookNow}</button>;
+    note = booker.loggedIn ? t().show.maxPerPerson(s.maxSeatsPerBooking) : t().show.loginFirst;
   } else if (perf.status === 'UPCOMING') {
     top = <OpenCountdown at={s.saleOpensAt} onOpen={onReload} />;
-    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>{openLabel(s.saleOpensAt)} 오픈</button>;
-    note = '오픈 시각이 지나면 바로 예매할 수 있어요';
+    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>{t().fmt.opensAt(openLabel(s.saleOpensAt))}</button>;
+    note = t().show.afterOpen;
   } else if (perf.status === 'SOLD_OUT') {
-    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>매진된 회차예요</button>;
-    note = '다른 회차를 골라 주세요';
+    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>{t().show.perfSoldOut}</button>;
+    note = t().show.pickOther;
   } else {
-    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>끝난 공연이에요</button>;
+    button = <button type="button" className="btn btn--primary btn--l btn--block" disabled>{t().show.ended}</button>;
   }
   return (
     <div className={`booker__cta${compact ? ' is-compact' : ''}`}>
@@ -469,12 +465,12 @@ function BookButton({ show: s, perf, booker, onReload, compact = false }: { show
 function MobileBookButton({ show: s, booker, onOpen }: { show: ShowDetail; booker: Booker; onOpen: () => void }) {
   const sellable = s.performances.filter((p) => p.status === 'ON_SALE');
   if (s.status === 'UPCOMING') {
-    return <button type="button" className="btn btn--primary btn--l btn--block" disabled>{openLabel(s.saleOpensAt)} 오픈</button>;
+    return <button type="button" className="btn btn--primary btn--l btn--block" disabled>{t().fmt.opensAt(openLabel(s.saleOpensAt))}</button>;
   }
   if (sellable.length === 0) {
     return (
       <button type="button" className="btn btn--primary btn--l btn--block" disabled>
-        {s.status === 'SOLD_OUT' ? '매진된 공연이에요' : '끝난 공연이에요'}
+        {s.status === 'SOLD_OUT' ? t().show.showSoldOut : t().show.ended}
       </button>
     );
   }
@@ -484,7 +480,7 @@ function MobileBookButton({ show: s, booker, onOpen }: { show: ShowDetail; booke
       className="btn btn--primary btn--l btn--block"
       onClick={() => (s.performances.length === 1 && sellable[0] ? booker.book(sellable[0]) : onOpen())}
     >
-      예매하기
+      {t().common.bookNow}
     </button>
   );
 }

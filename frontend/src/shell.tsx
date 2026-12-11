@@ -3,9 +3,11 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { api } from './api';
 import { loginHref, useAuth } from './auth';
 import { anyBooking, clearBooking } from './booking';
-import { clock, GENRE_LABEL, GENRE_SLUG, GENRES, spokenDuration } from './format';
+import { clock, genreLabel, GENRE_SLUG, GENRES, spokenDuration } from './format';
 import { Icon, type IconName } from './components/Icon';
 import { Logo } from './components/Logo';
+import { LangSelect, VersionInfo } from './components/SiteMeta';
+import { t, useLang } from './i18n';
 import { SearchBox } from './components/SearchBox';
 import { Dialog, useToast } from './components/overlay';
 import { copyText, useSecondsUntil } from './components/bits';
@@ -18,9 +20,10 @@ const PageMetaContext = createContext<{ meta: PageMeta; set: (m: PageMeta) => vo
 
 export function PageMetaProvider({ children }: { children: ReactNode }) {
   const [meta, set] = useState<PageMeta>({ title: '' });
+  const lang = useLang();
   useEffect(() => {
-    document.title = meta.title ? `${meta.title} | 미리내 마당` : '미리내 마당';
-  }, [meta.title]);
+    document.title = meta.title ? `${meta.title} | ${t().brand}` : t().brand;
+  }, [meta.title, lang]);
   const value = useMemo(() => ({ meta, set }), [meta]);
   return <PageMetaContext.Provider value={value}>{children}</PageMetaContext.Provider>;
 }
@@ -77,20 +80,21 @@ function UtilLinks() {
   const location = useLocation();
   const here = location.pathname + location.search;
   return (
-    <ul className="util" aria-label="계정과 고객센터">
+    <ul className="util" aria-label={t().nav.account}>
       {status === 'loading' ? null : user ? (
         <>
-          <li><span className="util__name">{user.name}님</span></li>
-          <li><button type="button" className="util__link" onClick={() => void logout()}>로그아웃</button></li>
+          <li><span className="util__name">{t().nav.userName(user.name)}</span></li>
+          <li><button type="button" className="util__link" onClick={() => void logout()}>{t().nav.logout}</button></li>
         </>
       ) : (
         <>
-          <li><Link className="util__link" to={loginHref(here)}>로그인</Link></li>
-          <li><Link className="util__link" to="/signup">회원가입</Link></li>
+          <li><Link className="util__link" to={loginHref(here)}>{t().nav.login}</Link></li>
+          <li><Link className="util__link" to="/signup">{t().nav.signup}</Link></li>
         </>
       )}
-      <li><Link className="util__link" to="/my/reservations">내 예매</Link></li>
-      <li><Link className="util__link" to="/help">고객센터</Link></li>
+      <li><Link className="util__link" to="/my/reservations">{t().common.myBookings}</Link></li>
+      <li><Link className="util__link" to="/help">{t().nav.help}</Link></li>
+      <li><LangSelect id="lang-util" /></li>
     </ul>
   );
 }
@@ -102,17 +106,17 @@ function HeaderIcons() {
     <div className="gh__icons">
       <Link to="/my/reservations" className="gh__icon">
         <Icon name="ticket" size={24} />
-        <span>내 예매</span>
+        <span>{t().common.myBookings}</span>
       </Link>
       {user ? (
         <Link to="/my" className="gh__icon">
           <Icon name="user" size={24} />
-          <span>마이</span>
+          <span>{t().nav.my}</span>
         </Link>
       ) : (
         <Link to={loginHref(location.pathname + location.search)} className="gh__icon">
           <Icon name="user" size={24} />
-          <span>로그인</span>
+          <span>{t().nav.login}</span>
         </Link>
       )}
     </div>
@@ -122,22 +126,22 @@ function HeaderIcons() {
 /** 장르 메뉴 줄(PC, 붙음). 붙은 상태에서는 왼쪽에 작은 로고 */
 function GenreNav({ stuck }: { stuck: boolean }) {
   return (
-    <nav className={`gnav${stuck ? ' is-stuck' : ''}`} aria-label="주 메뉴">
+    <nav className={`gnav${stuck ? ' is-stuck' : ''}`} aria-label={t().nav.main}>
       <div className="wrap gnav__inner">
-        <Link to="/" className="gnav__logo" aria-label="미리내 마당 홈" tabIndex={stuck ? 0 : -1}>
+        <Link to="/" className="gnav__logo" aria-label={t().nav.homeAria} tabIndex={stuck ? 0 : -1}>
           <Logo size="sm" />
         </Link>
         <ul className="gnav__list">
-          <li><NavLink to="/" end className="gnav__link">홈</NavLink></li>
+          <li><NavLink to="/" end className="gnav__link">{t().common.home}</NavLink></li>
           {GENRES.map((g) => (
             <li key={g}>
-              <NavLink to={`/genre/${GENRE_SLUG[g]}`} className="gnav__link">{GENRE_LABEL[g]}</NavLink>
+              <NavLink to={`/genre/${GENRE_SLUG[g]}`} className="gnav__link">{genreLabel(g)}</NavLink>
             </li>
           ))}
           <li className="gnav__sep" aria-hidden="true" />
-          <li><NavLink to="/ranking" className="gnav__link">랭킹</NavLink></li>
-          <li><NavLink to="/open" className="gnav__link">티켓 오픈</NavLink></li>
-          <li><NavLink to="/notices" className="gnav__link">공지사항</NavLink></li>
+          <li><NavLink to="/ranking" className="gnav__link">{t().nav.ranking}</NavLink></li>
+          <li><NavLink to="/open" className="gnav__link">{t().nav.ticketOpen}</NavLink></li>
+          <li><NavLink to="/notices" className="gnav__link">{t().nav.notices}</NavLink></li>
         </ul>
       </div>
     </nav>
@@ -148,14 +152,14 @@ function GenreNav({ stuck }: { stuck: boolean }) {
 function ChipRow() {
   const { pathname } = useLocation();
   return (
-    <nav className="mchips" aria-label="장르">
+    <nav className="mchips" aria-label={t().common.genre}>
       <ul className="mchips__list">
-        <li><Link to="/" className="chip" aria-current={pathname === '/' ? 'page' : undefined}>전체</Link></li>
+        <li><Link to="/" className="chip" aria-current={pathname === '/' ? 'page' : undefined}>{t().common.all}</Link></li>
         {GENRES.map((g) => {
           const to = `/genre/${GENRE_SLUG[g]}`;
           return (
             <li key={g}>
-              <Link to={to} className="chip" aria-current={pathname === to ? 'page' : undefined}>{GENRE_LABEL[g]}</Link>
+              <Link to={to} className="chip" aria-current={pathname === to ? 'page' : undefined}>{genreLabel(g)}</Link>
             </li>
           );
         })}
@@ -179,7 +183,7 @@ function SubHeader({ copyable, alwaysTitle }: { copyable: boolean; alwaysTitle: 
   const canBack = (window.history.state as { idx?: number } | null)?.idx;
   return (
     <div className="mh mh--sub">
-      <button type="button" className="icon-btn" onClick={() => (canBack ? navigate(-1) : navigate('/'))} aria-label="뒤로">
+      <button type="button" className="icon-btn" onClick={() => (canBack ? navigate(-1) : navigate('/'))} aria-label={t().nav.back}>
         <Icon name="back" size={24} />
       </button>
       <p className={`mh__title${alwaysTitle || scrolled ? ' is-shown' : ''}`} aria-hidden={!(alwaysTitle || scrolled)}>{title}</p>
@@ -187,15 +191,15 @@ function SubHeader({ copyable, alwaysTitle }: { copyable: boolean; alwaysTitle: 
         <button
           type="button"
           className="icon-btn"
-          aria-label="링크 복사"
+          aria-label={t().common.copyLink}
           onClick={() => {
-            void copyText(window.location.href).then((ok) => toast(ok ? '링크를 복사했어요' : '복사하지 못했어요. 주소창에서 복사해 주세요'));
+            void copyText(window.location.href).then((ok) => toast(ok ? t().common.linkCopied : t().common.copyFailed));
           }}
         >
           <Icon name="link" size={22} />
         </button>
       ) : (
-        <Link to="/search" className="icon-btn" aria-label="검색">
+        <Link to="/search" className="icon-btn" aria-label={t().nav.search}>
           <Icon name="search" size={22} />
         </Link>
       )}
@@ -235,7 +239,7 @@ export function SiteHeader({ layout }: { layout: Layout }) {
           <div className="wrap gh__util-inner"><UtilLinks /></div>
         </div>
         <div className="wrap gh__main">
-          <Link to="/" className="gh__logo" aria-label="미리내 마당 홈">
+          <Link to="/" className="gh__logo" aria-label={t().nav.homeAria}>
             <Logo size="lg" />
           </Link>
           <SearchBox />
@@ -250,10 +254,10 @@ export function SiteHeader({ layout }: { layout: Layout }) {
           <SubHeader copyable={layout === 'detail' || pathname.startsWith('/notices/')} alwaysTitle={layout === 'sub'} />
         ) : (
           <div className="mh">
-            <Link to="/" className="mh__logo" aria-label="미리내 마당 홈">
+            <Link to="/" className="mh__logo" aria-label={t().nav.homeAria}>
               <Logo size="md" />
             </Link>
-            <Link to="/search" className="icon-btn" aria-label="검색">
+            <Link to="/search" className="icon-btn" aria-label={t().nav.search}>
               <Icon name="search" size={24} />
             </Link>
           </div>
@@ -271,22 +275,22 @@ export function TabBar() {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
   const tabs: { to: string; label: string; icon: IconName; active: boolean }[] = [
-    { to: '/', label: '홈', icon: 'home', active: pathname === '/' || pathname.startsWith('/genre/') },
-    { to: '/ranking', label: '랭킹', icon: 'rank', active: pathname === '/ranking' },
-    { to: '/open', label: '티켓 오픈', icon: 'clock', active: pathname === '/open' },
-    { to: '/my/reservations', label: '내 예매', icon: 'ticket', active: pathname === '/my/reservations' },
+    { to: '/', label: t().common.home, icon: 'home', active: pathname === '/' || pathname.startsWith('/genre/') },
+    { to: '/ranking', label: t().nav.ranking, icon: 'rank', active: pathname === '/ranking' },
+    { to: '/open', label: t().nav.ticketOpen, icon: 'clock', active: pathname === '/open' },
+    { to: '/my/reservations', label: t().common.myBookings, icon: 'ticket', active: pathname === '/my/reservations' },
     user
-      ? { to: '/my', label: '마이', icon: 'user', active: pathname === '/my' }
-      : { to: loginHref(pathname + search), label: '로그인', icon: 'user', active: false },
+      ? { to: '/my', label: t().nav.my, icon: 'user', active: pathname === '/my' }
+      : { to: loginHref(pathname + search), label: t().nav.login, icon: 'user', active: false },
   ];
   return (
-    <nav className="tabbar" aria-label="하단 메뉴">
+    <nav className="tabbar" aria-label={t().nav.bottom}>
       <ul className="tabbar__list">
-        {tabs.map((t) => (
-          <li key={t.label}>
-            <Link to={t.to} className={`tabbar__item${t.active ? ' is-active' : ''}`} aria-current={t.active ? 'page' : undefined}>
-              <Icon name={t.icon} size={24} />
-              <span>{t.label}</span>
+        {tabs.map((tab) => (
+          <li key={tab.to}>
+            <Link to={tab.to} className={`tabbar__item${tab.active ? ' is-active' : ''}`} aria-current={tab.active ? 'page' : undefined}>
+              <Icon name={tab.icon} size={24} />
+              <span>{tab.label}</span>
             </Link>
           </li>
         ))}
@@ -298,36 +302,38 @@ export function TabBar() {
 // ─────────────────────────────────────────────
 // 푸터
 // ─────────────────────────────────────────────
-const VERSION = import.meta.env.VITE_APP_VERSION ?? 'dev';
-
 export function SiteFooter() {
   return (
     <footer className="gf">
       <div className="gf__links">
         <ul className="wrap gf__links-inner">
-          <li><Link to="/policy/terms">이용약관</Link></li>
-          <li><Link to="/policy/privacy" className="gf__strong">개인정보처리방침</Link></li>
-          <li><Link to="/help">이용안내</Link></li>
-          <li><Link to="/notices">공지사항</Link></li>
-          <li><Link to="/help/faq">자주 묻는 질문</Link></li>
+          <li><Link to="/policy/terms">{t().footer.terms}</Link></li>
+          <li><Link to="/policy/privacy" className="gf__strong">{t().footer.privacy}</Link></li>
+          <li><Link to="/help">{t().footer.guide}</Link></li>
+          <li><Link to="/notices">{t().nav.notices}</Link></li>
+          <li><Link to="/help/faq">{t().footer.faq}</Link></li>
         </ul>
       </div>
       <div className="wrap gf__body">
         <div className="gf__about">
-          <p className="gf__brand"><Logo size="xs" /><span className="sr-only">미리내 마당</span></p>
+          <p className="gf__brand"><Logo size="xs" /><span className="sr-only">{t().brand}</span></p>
           <p className="gf__text">
-            클라우드 실습용으로 만든 가상 예매 서비스입니다.
+            {t().footer.about1}
             <br />
-            공연·출연진·공연장·포스터는 모두 지어낸 것이며 실제 결제는 일어나지 않습니다.
+            {t().footer.about2}
           </p>
         </div>
         <div className="gf__cs">
-          <p className="gf__cs-title">고객센터</p>
-          <p className="gf__text">평일 10:00–18:00</p>
-          <p className="gf__text">실습 서비스라 전화 상담은 하지 않습니다.</p>
+          <p className="gf__cs-title">{t().footer.cs}</p>
+          <p className="gf__text">{t().footer.hours}</p>
+          <p className="gf__text">{t().footer.noPhone}</p>
         </div>
       </div>
-      <p className="wrap gf__copy">© 2026 미리내 마당 · 버전 {VERSION}</p>
+      <div className="wrap gf__bottom">
+        <p className="gf__copy">© 2026 {t().brand}</p>
+        <LangSelect id="lang-footer" />
+      </div>
+      <VersionInfo />
     </footer>
   );
 }
@@ -337,10 +343,12 @@ export function SlimFooter() {
   return (
     <footer className="gf gf--slim">
       <div className="wrap gf__slim">
-        <Link to="/policy/terms">이용약관</Link>
-        <Link to="/policy/privacy" className="gf__strong">개인정보처리방침</Link>
-        <span className="gf__copy-inline">© 2026 미리내 마당</span>
+        <Link to="/policy/terms">{t().footer.terms}</Link>
+        <Link to="/policy/privacy" className="gf__strong">{t().footer.privacy}</Link>
+        <span className="gf__copy-inline">© 2026 {t().brand}</span>
+        <LangSelect id="lang-slim" />
       </div>
+      <VersionInfo />
     </footer>
   );
 }
@@ -351,7 +359,7 @@ export function SlimFooter() {
 export function AuthHeader() {
   return (
     <header className="ah">
-      <Link to="/" className="ah__logo" aria-label="미리내 마당 홈">
+      <Link to="/" className="ah__logo" aria-label={t().nav.homeAria}>
         <Logo size="lg" />
       </Link>
     </header>
@@ -361,20 +369,16 @@ export function AuthHeader() {
 // ─────────────────────────────────────────────
 // 예매 단계 머리글: ① 좌석 선택 ── ② 예매 확인·결제 ── ③ 예매 완료
 // ─────────────────────────────────────────────
-const STEPS: { key: BookingStep; label: string }[] = [
-  { key: 'seats', label: '좌석 선택' },
-  { key: 'confirm', label: '예매 확인·결제' },
-  { key: 'complete', label: '예매 완료' },
-];
+const STEPS: { key: 'seats' | 'confirm' | 'complete' }[] = [{ key: 'seats' }, { key: 'confirm' }, { key: 'complete' }];
 const STEP_INDEX: Record<BookingStep, number> = { queue: -1, seats: 0, confirm: 1, complete: 2 };
 
 function Steps({ step }: { step: BookingStep }) {
   const cur = STEP_INDEX[step];
   return (
-    <ol className="steps" aria-label={cur < 0 ? '예매 단계: 입장 대기 중' : `예매 단계 3단계 중 ${cur + 1}단계, ${STEPS[cur]!.label}`}>
+    <ol className="steps" aria-label={cur < 0 ? t().steps.ariaWaiting : t().steps.aria(cur + 1, t().steps[STEPS[cur]!.key])}>
       {step === 'queue' && (
         <li className="steps__item is-current steps__item--wait">
-          <span className="steps__label">입장 대기</span>
+          <span className="steps__label">{t().steps.queue}</span>
         </li>
       )}
       {STEPS.map((s, i) => {
@@ -384,7 +388,7 @@ function Steps({ step }: { step: BookingStep }) {
             <span className="steps__no" aria-hidden="true">
               {i < cur ? <Icon name="check" size={14} /> : i + 1}
             </span>
-            <span className="steps__label">{s.label}</span>
+            <span className="steps__label">{t().steps[s.key]}</span>
           </li>
         );
       })}
@@ -425,7 +429,7 @@ export function BookingHeader() {
   return (
     <header className="bh">
       <div className="wrap bh__pc">
-        <Link to="/" className="bh__logo" aria-label="미리내 마당 홈" onClick={(e) => {
+        <Link to="/" className="bh__logo" aria-label={t().nav.homeAria} onClick={(e) => {
           if (!done) {
             e.preventDefault();
             setAsking(true);
@@ -435,40 +439,40 @@ export function BookingHeader() {
         </Link>
         <Steps step={step} />
         {!done ? (
-          <button type="button" className="btn btn--line btn--m bh__quit" onClick={() => setAsking(true)}>예매 그만두기</button>
+          <button type="button" className="btn btn--line btn--m bh__quit" onClick={() => setAsking(true)}>{t().steps.quit}</button>
         ) : (
           <span className="bh__quit" />
         )}
       </div>
       <div className="bh__m">
         {!done ? (
-          <button type="button" className="icon-btn" onClick={() => setAsking(true)} aria-label="예매 그만두기">
+          <button type="button" className="icon-btn" onClick={() => setAsking(true)} aria-label={t().steps.quit}>
             <Icon name="close" size={24} />
           </button>
         ) : (
-          <Link to="/" className="icon-btn" aria-label="홈으로">
+          <Link to="/" className="icon-btn" aria-label={t().common.toHome}>
             <Icon name="home" size={22} />
           </Link>
         )}
         <p className="bh__title">{chrome?.title ?? ''}</p>
-        {chrome?.deadline ? <DeadlineClock deadline={chrome.deadline} label={chrome.deadlineLabel ?? '남은 시간'} /> : <span className="bh__timer" />}
+        {chrome?.deadline ? <DeadlineClock deadline={chrome.deadline} label={chrome.deadlineLabel ?? t().steps.timeLeft} /> : <span className="bh__timer" />}
         <span className={`bh__progress ${progress}`} aria-hidden="true" />
       </div>
       <Dialog
         open={asking}
         onClose={() => !leaving && setAsking(false)}
-        title="예매를 그만둘까요?"
+        title={t().steps.quitTitle}
         backdropClose={false}
         actions={
           <>
-            <button type="button" className="btn btn--line btn--m" onClick={() => setAsking(false)} disabled={leaving}>계속 예매하기</button>
+            <button type="button" className="btn btn--line btn--m" onClick={() => setAsking(false)} disabled={leaving}>{t().steps.keep}</button>
             <button type="button" className="btn btn--primary btn--m" onClick={() => void quit()} disabled={leaving}>
-              {leaving ? '그만두는 중…' : '그만두기'}
+              {leaving ? t().steps.quitting : t().steps.quitConfirm}
             </button>
           </>
         }
       >
-        <p>대기 순서와 고른 좌석이 모두 풀려요. 다시 예매하려면 처음부터 줄을 서야 해요.</p>
+        <p>{t().steps.quitBody}</p>
       </Dialog>
     </header>
   );

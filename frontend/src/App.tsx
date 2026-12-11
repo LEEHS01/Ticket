@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { RequireAuth } from './auth';
 import { genreFromSlug, GENRE_SLUG } from './format';
+import { t, useLang } from './i18n';
 import {
   AuthHeader,
   BookingChromeProvider,
@@ -122,7 +123,7 @@ function Shell() {
 
   return (
     <div className={`app app--${layout}${tabbar ? ' has-tabbar' : ''}`}>
-      <a className="skip-link" href="#main">본문으로 건너뛰기</a>
+      <a className="skip-link" href="#main">{t().common.skipToMain}</a>
       {layout === 'booking' ? <BookingHeader /> : layout === 'auth' ? <AuthHeader /> : <SiteHeader layout={layout} />}
 
       <main id="main" className="main">
@@ -161,6 +162,8 @@ function Shell() {
 }
 
 export function App() {
+  // 언어를 여기서 구독한다. 언어가 바뀌면 이 아래 화면 전체가 다시 그려져 t()의 새 문구를 읽는다
+  useLang();
   return (
     <PageMetaProvider>
       <BookingChromeProvider>

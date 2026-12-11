@@ -4,7 +4,7 @@
 #   jre   : jlink로 앱이 쓰는 모듈만 담은 JRE를 만든다
 #   실행  : alpine + 위 JRE + 앱 + CDS 아카이브
 #
-#   docker build --build-arg APP_VERSION=3.0 -t ticketing-backend:3.0 .
+#   docker build --build-arg APP_VERSION=3.0 --build-arg APP_COMMIT=$(git rev-parse --short HEAD) -t ticketing-backend:3.0 .
 #   docker run --env-file <파일> -p 8080:8080 ticketing-backend:3.0            API 서버
 #   docker run --env-file <파일> ticketing-backend:3.0 migrate                 스키마 생성과 시드만 하고 종료
 ARG JDK_IMAGE=eclipse-temurin:21-jdk-alpine
@@ -51,7 +51,8 @@ RUN DB_HOST=cds-training DB_USER=cds DB_PASSWORD=cds REDIS_HOST=cds-training \
 
 # 버전은 맨 뒤에 둔다. 버전만 바뀌면 앞 레이어를 모두 캐시에서 쓴다
 ARG APP_VERSION=dev
-ENV APP_VERSION=${APP_VERSION}
+ARG APP_COMMIT=dev
+ENV APP_VERSION=${APP_VERSION} APP_COMMIT=${APP_COMMIT}
 
 # 여기부터 root가 아닌 사용자로 실행한다
 USER 10001:10001

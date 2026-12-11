@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react';
 import type { Genre, SaleStatus, ShowSummary } from '../api';
 import { useRanking, type Load } from '../data';
-import { GENRE_LABEL, GENRE_SLUG, GENRES } from '../format';
+import { genreLabel, GENRE_SLUG, GENRES, statusLabel } from '../format';
 import { GridSkeleton, PosterCard, Rail, RailArrows, RailSkeleton, SectionHead, useRail } from '../components/cards';
 import { EmptyState, LoadError } from '../components/bits';
 import { MoreGrid, useHistoryState } from '../components/MoreGrid';
 import { Icon } from '../components/Icon';
+import { t } from '../i18n';
 
 export function upcomingOf(shows: ShowSummary[]) {
   return shows.filter((s) => s.status === 'UPCOMING').sort((a, b) => a.saleOpensAt.localeCompare(b.saleOpensAt));
@@ -21,7 +22,7 @@ export function thisWeekOf(shows: ShowSummary[], now = Date.now()) {
 }
 
 // ── 티켓 오픈 예정 ──
-export function OpenSection({ shows, title = '티켓 오픈 예정' }: { shows: Load<ShowSummary[]>; title?: string }) {
+export function OpenSection({ shows, title = t().open.title }: { shows: Load<ShowSummary[]>; title?: string }) {
   if (shows.kind !== 'ready') return null; // 전체 목록 섹션이 로딩·오류를 보여 준다
   const list = upcomingOf(shows.data);
   if (list.length === 0) return null;
@@ -51,30 +52,30 @@ export function RankingSection({
   const [picked, setPicked] = useState<Genre | null>(genre);
   const active = chips ? picked : genre;
   const [rank, retry] = useRanking(active);
-  const title = genre ? `${GENRE_LABEL[genre]} 랭킹` : '지금 많이 보는 공연';
+  const title = genre ? t().rank.genreRanking(genreLabel(genre)) : t().rank.popularNow;
   return (
     <section className="sec" aria-labelledby="sec-rank">
       <SectionHead
         id="sec-rank"
         title={title}
-        more={{ to: active ? `/ranking?genre=${GENRE_SLUG[active]}` : '/ranking', label: '랭킹 전체보기' }}
+        more={{ to: active ? `/ranking?genre=${GENRE_SLUG[active]}` : '/ranking', label: t().rank.viewAll }}
       >
         {chips && (
-          <div className="chips chips--scroll" role="group" aria-label="랭킹 장르">
-            <button type="button" className="chip" aria-pressed={picked === null} onClick={() => setPicked(null)}>전체</button>
+          <div className="chips chips--scroll" role="group" aria-label={t().rank.genreTabs}>
+            <button type="button" className="chip" aria-pressed={picked === null} onClick={() => setPicked(null)}>{t().common.all}</button>
             {GENRES.map((g) => (
-              <button key={g} type="button" className="chip" aria-pressed={picked === g} onClick={() => setPicked(g)}>{GENRE_LABEL[g]}</button>
+              <button key={g} type="button" className="chip" aria-pressed={picked === g} onClick={() => setPicked(g)}>{genreLabel(g)}</button>
             ))}
           </div>
         )}
       </SectionHead>
       {rank.kind === 'loading' && <RailSkeleton />}
-      {rank.kind === 'error' && <LoadError error={rank.error} onRetry={retry} title="랭킹을 불러오지 못했어요" />}
+      {rank.kind === 'error' && <LoadError error={rank.error} onRetry={retry} title={t().rank.loadFailed} />}
       {rank.kind === 'ready' &&
         (rank.data.items.length === 0 ? (
-          <p className="sec-empty">아직 판매 기록이 없어요.</p>
+          <p className="sec-empty">{t().rank.empty}</p>
         ) : (
-          <Rail label={`${title} 1~5위`}>
+          <Rail label={t().rank.top5(title)}>
             {/* 순위는 받은 목록 안의 순서(장르를 고르면 그 장르 안 1, 2, 3…) */}
             {rank.data.items.slice(0, 5).map((it, i) => (
               <li key={it.show.id}><PosterCard show={it.show} rank={i + 1} eager={eagerTop} /></li>
@@ -92,10 +93,10 @@ export function ThisWeekSection({ shows }: { shows: Load<ShowSummary[]> }) {
   if (list.length === 0) return null;
   return (
     <section className="sec" aria-labelledby="sec-week">
-      <SectionHead id="sec-week" title="이번 주에 볼 수 있는 공연">
-        <RailArrows rail={rail} label="이번 주 공연" />
+      <SectionHead id="sec-week" title={t().sections.thisWeek}>
+        <RailArrows rail={rail} label={t().sections.thisWeekShort} />
       </SectionHead>
-      <Rail rail={rail} label="이번 주에 볼 수 있는 공연">
+      <Rail rail={rail} label={t().sections.thisWeek}>
         {list.map((s) => (
           <li key={s.id}><PosterCard show={s} /></li>
         ))}
@@ -106,12 +107,8 @@ export function ThisWeekSection({ shows }: { shows: Load<ShowSummary[]> }) {
 
 // ── 정렬 ──
 export type SortKey = 'date' | 'popular' | 'price' | 'new';
-export const SORT_LABEL: Record<SortKey, string> = {
-  date: '공연 가까운 순',
-  popular: '인기순',
-  price: '낮은 가격순',
-  new: '최근 등록순',
-};
+const SORT_KEYS: SortKey[] = ['date', 'popular', 'price', 'new'];
+export const sortLabels = () => Object.fromEntries(SORT_KEYS.map((k) => [k, t().sortLabel[k]])) as Record<SortKey, string>;
 
 export function sortShows(list: ShowSummary[], key: SortKey) {
   const out = [...list];
@@ -123,7 +120,7 @@ export function sortShows(list: ShowSummary[], key: SortKey) {
   return out.sort((a, b) => Number(a.status === 'CLOSED') - Number(b.status === 'CLOSED'));
 }
 
-export function SortSelect<K extends string>({ value, options, onChange, label = '정렬' }: { value: K; options: Record<K, string>; onChange: (v: K) => void; label?: string }) {
+export function SortSelect<K extends string>({ value, options, onChange, label = t().common.sort }: { value: K; options: Record<K, string>; onChange: (v: K) => void; label?: string }) {
   return (
     <label className="select">
       <span className="sr-only">{label}</span>
@@ -135,15 +132,10 @@ export function SortSelect<K extends string>({ value, options, onChange, label =
   );
 }
 
-const STATUS_FILTERS: { value: SaleStatus | null; label: string }[] = [
-  { value: null, label: '전체' },
-  { value: 'ON_SALE', label: '판매 중' },
-  { value: 'UPCOMING', label: '오픈 예정' },
-  { value: 'CLOSED', label: '판매 종료' },
-];
+const STATUS_FILTERS: { value: SaleStatus | null }[] = [{ value: null }, { value: 'ON_SALE' }, { value: 'UPCOMING' }, { value: 'CLOSED' }];
 
 const isStatusFilter = (v: unknown): v is SaleStatus | null => v === null || STATUS_FILTERS.some((f) => f.value === v);
-const isSortKey = (v: unknown): v is SortKey => typeof v === 'string' && v in SORT_LABEL;
+const isSortKey = (v: unknown): v is SortKey => typeof v === 'string' && (SORT_KEYS as string[]).includes(v);
 
 // ── 전체 목록(상태 칩 + 정렬 + 5열 격자) ──
 export function AllShowsSection({
@@ -171,22 +163,22 @@ export function AllShowsSection({
     <section className="sec" aria-labelledby="sec-all">
       <SectionHead id="sec-all" title={title} count={shows.kind === 'ready' ? base.length : undefined}>
         <span className="sec-head__push">
-          <SortSelect value={sort} options={SORT_LABEL} onChange={setSort} />
+          <SortSelect value={sort} options={sortLabels()} onChange={setSort} />
         </span>
       </SectionHead>
-      <div className="chips chips--scroll filter-row" role="group" aria-label="판매 상태">
+      <div className="chips chips--scroll filter-row" role="group" aria-label={t().common.saleStatus}>
         {STATUS_FILTERS.map((f) => (
-          <button key={f.label} type="button" className="chip" aria-pressed={status === f.value} onClick={() => setStatus(f.value)}>
-            {f.label}
+          <button key={f.value ?? 'ALL'} type="button" className="chip" aria-pressed={status === f.value} onClick={() => setStatus(f.value)}>
+            {f.value === null ? t().common.all : statusLabel(f.value)}
           </button>
         ))}
       </div>
       {shows.kind === 'loading' && <GridSkeleton />}
-      {shows.kind === 'error' && <LoadError error={shows.error} onRetry={onRetry} title="공연 목록을 불러오지 못했어요" />}
+      {shows.kind === 'error' && <LoadError error={shows.error} onRetry={onRetry} title={t().sections.listFailed} />}
       {shows.kind === 'ready' &&
         (list.length === 0 ? (
-          <EmptyState title="조건에 맞는 공연이 없어요">
-            <p>다른 판매 상태를 골라 보세요.</p>
+          <EmptyState title={t().sections.noneTitle}>
+            <p>{t().sections.noneBody}</p>
           </EmptyState>
         ) : (
           <MoreGrid

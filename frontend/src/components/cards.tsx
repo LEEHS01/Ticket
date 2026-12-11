@@ -5,6 +5,7 @@ import { openLabel, periodLabel, won } from '../format';
 import { PosterArt } from './PosterArt';
 import { dimmed, StatusBadges } from './bits';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 export function priceFrom(s: Pick<ShowSummary, 'minPrice' | 'maxPrice'>) {
   return s.minPrice === s.maxPrice ? won(s.minPrice) : `${won(s.minPrice)}~`;
@@ -12,8 +13,8 @@ export function priceFrom(s: Pick<ShowSummary, 'minPrice' | 'maxPrice'>) {
 
 /** 카드의 마지막 줄: 판매 중은 가격, 오픈 예정은 오픈 시각, 종료는 '판매 종료' */
 function PriceLine({ s }: { s: ShowSummary }) {
-  if (s.status === 'UPCOMING') return <span className="pcard__line pcard__line--open">{openLabel(s.saleOpensAt)} 오픈</span>;
-  if (s.status === 'CLOSED') return <span className="pcard__line pcard__line--closed">판매 종료</span>;
+  if (s.status === 'UPCOMING') return <span className="pcard__line pcard__line--open">{t().fmt.opensAt(openLabel(s.saleOpensAt))}</span>;
+  if (s.status === 'CLOSED') return <span className="pcard__line pcard__line--closed">{t().status.CLOSED}</span>;
   return <span className="pcard__line pcard__line--price">{priceFrom(s)}</span>;
 }
 
@@ -40,10 +41,10 @@ export function PosterCard({
         <PosterArt showId={s.id} poster={s.poster} title={s.title} genre={s.genre} eager={eager} />
         <StatusBadges show={s} />
       </span>
-      {variant === 'open' && <span className="pcard__open">{openLabel(s.saleOpensAt)} 오픈</span>}
+      {variant === 'open' && <span className="pcard__open">{t().fmt.opensAt(openLabel(s.saleOpensAt))}</span>}
       {rank !== undefined && (
         <span className="pcard__rank">
-          <span className="sr-only">판매 </span>{rank}<span className="sr-only">위</span>
+          <span className="sr-only">{t().common.rankSrBefore}</span>{rank}<span className="sr-only">{t().common.rankSrAfter}</span>
         </span>
       )}
       <span className="pcard__title">{s.title}</span>
@@ -76,7 +77,7 @@ export function CardGrid({ children, compact = false, label }: { children: React
 export function GridSkeleton({ count = 10, compact = false }: { count?: number; compact?: boolean }) {
   return (
     <div className={`grid${compact ? ' grid--4' : ''}`} aria-busy="true">
-      <span className="sr-only" role="status">불러오는 중</span>
+      <span className="sr-only" role="status">{t().common.loading}</span>
       {Array.from({ length: count }, (_, i) => <CardSkeleton key={i} />)}
     </div>
   );
@@ -115,10 +116,10 @@ export function RailArrows({ rail, label }: { rail: ReturnType<typeof useRail>; 
   if (rail.edge.start && rail.edge.end) return null;
   return (
     <span className="rail-arrows">
-      <button type="button" className="icon-btn icon-btn--line" onClick={() => rail.page(-1)} disabled={rail.edge.start} aria-label={`${label} 이전 공연`}>
+      <button type="button" className="icon-btn icon-btn--line" onClick={() => rail.page(-1)} disabled={rail.edge.start} aria-label={t().rail.prev(label)}>
         <Icon name="left" size={20} />
       </button>
-      <button type="button" className="icon-btn icon-btn--line" onClick={() => rail.page(1)} disabled={rail.edge.end} aria-label={`${label} 다음 공연`}>
+      <button type="button" className="icon-btn icon-btn--line" onClick={() => rail.page(1)} disabled={rail.edge.end} aria-label={t().rail.next(label)}>
         <Icon name="right" size={20} />
       </button>
     </span>
@@ -132,7 +133,7 @@ export function Rail({ rail, children, label }: { rail?: ReturnType<typeof useRa
 export function RailSkeleton({ count = 5 }: { count?: number }) {
   return (
     <div className="rail" aria-busy="true">
-      <span className="sr-only" role="status">불러오는 중</span>
+      <span className="sr-only" role="status">{t().common.loading}</span>
       {Array.from({ length: count }, (_, i) => <CardSkeleton key={i} />)}
     </div>
   );
@@ -163,7 +164,7 @@ export function SectionHead({
       {children && <div className="sec-head__mid">{children}</div>}
       {more && (
         <Link to={more.to} className="text-btn sec-head__more">
-          {more.label ?? '전체보기'}
+          {more.label ?? t().common.viewAll}
           <Icon name="right" size={16} />
         </Link>
       )}

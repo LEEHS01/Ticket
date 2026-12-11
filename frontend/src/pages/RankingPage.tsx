@@ -1,24 +1,21 @@
 import { Link, useSearchParams } from 'react-router';
 import type { RankingPeriod, ShowSummary } from '../api';
 import { useRanking, useShowList, type RankRow } from '../data';
-import { genreFromSlug, GENRE_LABEL, GENRE_SLUG, GENRES, periodLabel, shortDateTime } from '../format';
+import { genreFromSlug, genreLabel, GENRE_SLUG, GENRES, periodLabel, shortDateTime } from '../format';
 import { usePageTitle } from '../shell';
 import { LoadError, StatusBadges, dimmed } from '../components/bits';
 import { priceFrom } from '../components/cards';
 import { PosterArt } from '../components/PosterArt';
+import { t } from '../i18n';
 
-const PERIODS: { value: RankingPeriod; label: string }[] = [
-  { value: 'DAILY', label: '일간' },
-  { value: 'WEEKLY', label: '주간' },
-  { value: 'ALL', label: '전체' },
-];
+const PERIODS: { value: RankingPeriod }[] = [{ value: 'DAILY' }, { value: 'WEEKLY' }, { value: 'ALL' }];
 
 /**
  * 랭킹(03 문서 4.3). 장르 밑줄 탭 → 1~3위 큰 칸 → 4위부터 가로 목록 줄 → 판매 기록이 없는 공연은 끝에 '집계 전'.
  * v4 랭킹 API가 없으면 전체 기간 판매 순으로 대신하고, 기간 단추·기준 시각·점유율을 숨긴다.
  */
 export function RankingPage() {
-  usePageTitle('랭킹');
+  usePageTitle(t().rank.title);
   const [params, setParams] = useSearchParams();
   const genre = genreFromSlug(params.get('genre'));
   const period = (PERIODS.find((p) => p.value === params.get('period'))?.value ?? 'WEEKLY') as RankingPeriod;
@@ -47,15 +44,15 @@ export function RankingPage() {
     <div className="page page--ranking">
       <div className="wrap">
         <div className="pagehead">
-          <h1 className="pagehead__title" tabIndex={-1}>랭킹</h1>
+          <h1 className="pagehead__title" tabIndex={-1}>{t().rank.title}</h1>
           <p className="pagehead__sub">
-            판매량 기준{data?.rankedAt ? ` · ${shortDateTime(data.rankedAt)} 기준` : ''}
+            {t().rank.basis}{data?.rankedAt ? t().rank.asOf(shortDateTime(data.rankedAt)) : ''}
           </p>
         </div>
 
         <div className="rank__bar">
-          <nav className="tabs rank__tabs" aria-label="랭킹 장르">
-            <Link to="/ranking" className="tab" aria-current={!genre ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setQuery({ genre: null }); }}>전체</Link>
+          <nav className="tabs rank__tabs" aria-label={t().rank.genreTabs}>
+            <Link to="/ranking" className="tab" aria-current={!genre ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setQuery({ genre: null }); }}>{t().common.all}</Link>
             {GENRES.map((g) => (
               <Link
                 key={g}
@@ -67,15 +64,15 @@ export function RankingPage() {
                   setQuery({ genre: GENRE_SLUG[g] });
                 }}
               >
-                {GENRE_LABEL[g]}
+                {genreLabel(g)}
               </Link>
             ))}
           </nav>
           {data?.period && (
-            <div className="seg rank__period" role="group" aria-label="집계 기간">
+            <div className="seg rank__period" role="group" aria-label={t().rank.period}>
               {PERIODS.map((p) => (
                 <button key={p.value} type="button" className="seg__btn" aria-pressed={period === p.value} onClick={() => setQuery({ period: p.value })}>
-                  {p.label}
+                  {t().rank.periods[p.value]}
                 </button>
               ))}
             </div>
@@ -84,21 +81,21 @@ export function RankingPage() {
 
         {rank.kind === 'loading' && (
           <div className="rank__top" aria-busy="true">
-            <span className="sr-only" role="status">불러오는 중</span>
+            <span className="sr-only" role="status">{t().common.loading}</span>
             {[0, 1, 2].map((i) => <span key={i} className="skel skel--block rank__skel" aria-hidden="true" />)}
           </div>
         )}
         {rank.kind === 'error' && (
-          <div className="rank__err"><LoadError error={rank.error} onRetry={retry} title="랭킹을 불러오지 못했어요" /></div>
+          <div className="rank__err"><LoadError error={rank.error} onRetry={retry} title={t().rank.loadFailed} /></div>
         )}
-        {data && data.items.length === 0 && unranked.length === 0 && <p className="sec-empty rank__err">아직 판매 기록이 없어요.</p>}
+        {data && data.items.length === 0 && unranked.length === 0 && <p className="sec-empty rank__err">{t().rank.empty}</p>}
         {data && data.items.length > 0 && (
           <>
-            <ol className="rank__top" aria-label="1위부터 3위">
+            <ol className="rank__top" aria-label={t().rank.top3}>
               {data.items.slice(0, 3).map((it) => <TopCard key={it.show.id} row={it} />)}
             </ol>
             {data.items.length > 3 && (
-              <ol className="rank__list" start={4} aria-label="4위부터">
+              <ol className="rank__list" start={4} aria-label={t().rank.from4}>
                 {data.items.slice(3).map((it, i) => <RankLine key={it.show.id} row={it} eager={i < 3} />)}
               </ol>
             )}
@@ -106,7 +103,7 @@ export function RankingPage() {
         )}
         {data && unranked.length > 0 && (
           <section className="rank__unranked" aria-labelledby="unranked-h">
-            <h2 id="unranked-h" className="rank__unranked-title">집계 전</h2>
+            <h2 id="unranked-h" className="rank__unranked-title">{t().rank.unranked}</h2>
             <ul className="rank__list">
               {unranked.map((s) => <RankLine key={s.id} row={{ rank: 0, show: s, share: null }} />)}
             </ul>
@@ -125,15 +122,15 @@ function TopCard({ row }: { row: RankRow }) {
         <PosterArt showId={s.id} poster={s.poster} title={s.title} genre={s.genre} eager />
       </Link>
       <div className="rtop__body">
-        <p className="rtop__rank"><span className="sr-only">판매 </span>{row.rank}<span className="sr-only">위</span></p>
+        <p className="rtop__rank"><span className="sr-only">{t().common.rankSrBefore}</span>{row.rank}<span className="sr-only">{t().common.rankSrAfter}</span></p>
         <h2 className="rtop__title"><Link to={`/shows/${s.id}`}>{s.title}</Link></h2>
         <p className="rtop__meta">{s.venue} · {periodLabel(s.firstStartsAt, s.lastStartsAt)}</p>
         <p className="rtop__price">
-          {s.status === 'CLOSED' ? <span className="rtop__closed">판매 종료</span> : <span>{priceFrom(s)}</span>}
+          {s.status === 'CLOSED' ? <span className="rtop__closed">{t().status.CLOSED}</span> : <span>{priceFrom(s)}</span>}
           <StatusBadges show={s} />
         </p>
-        {row.share !== null && <p className="rtop__share">예매 점유율 {row.share.toFixed(1)}%</p>}
-        <Link to={`/shows/${s.id}`} className="btn btn--line btn--s rtop__btn">예매하기</Link>
+        {row.share !== null && <p className="rtop__share">{t().rank.shareLong(row.share.toFixed(1))}</p>}
+        <Link to={`/shows/${s.id}`} className="btn btn--line btn--s rtop__btn">{t().common.bookNow}</Link>
       </div>
     </li>
   );
@@ -145,9 +142,9 @@ function RankLine({ row, eager = false }: { row: RankRow; eager?: boolean }) {
     <li className="lrow">
       <span className="lrow__lead">
         {row.rank > 0 ? (
-          <span className="lrow__rank"><span className="sr-only">판매 </span>{row.rank}<span className="sr-only">위</span></span>
+          <span className="lrow__rank"><span className="sr-only">{t().common.rankSrBefore}</span>{row.rank}<span className="sr-only">{t().common.rankSrAfter}</span></span>
         ) : (
-          <span className="lrow__rank lrow__rank--none" aria-label="순위 없음">–</span>
+          <span className="lrow__rank lrow__rank--none" aria-label={t().rank.noRank}>–</span>
         )}
       </span>
       <span className="thumb thumb--72 lrow__thumb" aria-hidden="true">
@@ -160,10 +157,10 @@ function RankLine({ row, eager = false }: { row: RankRow; eager?: boolean }) {
       </div>
       <div className="lrow__end">
         <div>
-          <p className="lrow__price">{s.status === 'CLOSED' ? '판매 종료' : priceFrom(s)}</p>
-          {row.share !== null && <p className="lrow__share">점유율 {row.share.toFixed(1)}%</p>}
+          <p className="lrow__price">{s.status === 'CLOSED' ? t().status.CLOSED : priceFrom(s)}</p>
+          {row.share !== null && <p className="lrow__share">{t().rank.share(row.share.toFixed(1))}</p>}
         </div>
-        <Link to={`/shows/${s.id}`} className="btn btn--line btn--s" aria-label={`${s.title} 예매하기`}>예매하기</Link>
+        <Link to={`/shows/${s.id}`} className="btn btn--line btn--s" aria-label={t().rank.bookAria(s.title)}>{t().common.bookNow}</Link>
       </div>
     </li>
   );

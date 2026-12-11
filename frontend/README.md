@@ -81,11 +81,13 @@ npm run preview      # http://localhost:4173, nginx와 같은 CSP 헤더를 붙�
 ### 컨테이너
 
 ```bash
-docker build --build-arg APP_VERSION=next -t ticketing-frontend:next .
+docker build --build-arg APP_VERSION=next --build-arg APP_COMMIT=$(git rev-parse --short HEAD) \
+  --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) -t ticketing-frontend:next .
 docker run --rm -p 8080:8080 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL --security-opt no-new-privileges:true ticketing-frontend:next
 ```
 
 - 멀티스테이지(node:24-alpine에서 빌드 → nginx-unprivileged 1.30 alpine-slim). 실행 사용자 uid/gid 101, 포트 8080, 쓰기 경로는 `/tmp` 하나.
+- 빌드 인자 `APP_VERSION`·`APP_COMMIT`·`BUILD_TIME`은 화면 하단의 버전 표시에 나옵니다(`vite.config.ts`가 `VITE_APP_VERSION`·`VITE_APP_COMMIT`·`VITE_BUILD_TIME`으로 받아 번들에 넣음). 주지 않으면 `dev` / `dev` / 빌드한 시각.
 - `GET /healthz` → `200 {"status":"ok"}`. `/api/`는 `backend:8080`(Docker 네트워크·쿠버네티스 Service 이름)으로 프록시합니다.
 
 ## 디자인 기준 (03 문서 요약)
@@ -181,7 +183,7 @@ API 호출은 `src/api.ts` 한 곳에 모으고, 자료형은 계약 v3 + v4 그
 ## 보안·접근성
 
 - 세션은 `HttpOnly` 쿠키, CSRF 토큰은 `api.ts` 메모리에만. 상태 변경 요청에 `X-CSRF-Token`, `403 CSRF_INVALID`면 한 번 재시도.
-- 대기열 토큰·선점 정보는 `sessionStorage`(`mirinae.booking.v2`)에만, `X-Queue-Token` 헤더로만 보냅니다. `localStorage`에는 최근 검색어(최대 8개)와 확대 안내를 봤는지만 둡니다(개인정보 아님).
+- 대기열 토큰·선점 정보는 `sessionStorage`(`mirinae.booking.v2`)에만, `X-Queue-Token` 헤더로만 보냅니다. `localStorage`에는 최근 검색어(최대 8개), 확대 안내를 봤는지, 고른 화면 언어(`mirinae.lang`)만 둡니다(개인정보 아님).
 - 로그인 후 돌아갈 곳(`next`)은 앱 안의 경로만 허용합니다.
 - `dangerouslySetInnerHTML` 없음, 인라인 `style` 속성 없음. 동적인 색(배너 대체 그라데이션, 생성형 포스터)은 SVG 속성으로, 좌석 크기·확대 단계·미리보기 크기는 클래스로 표현해 CSP를 그대로 둡니다.
 - 건너뛰기 링크, 화면이 바뀌면 맨 위로 + `h1` 포커스, 문서 제목 갱신, 좌석 키보드 이동(화살표·Home/End·스페이스, roving tabindex), 남은 시간 낭독(1분·10초), 배너 슬라이드 역할·일시정지 단추, 대화상자는 `<dialog>`(포커스 가두기, Esc).
@@ -230,3 +232,13 @@ public/licenses/         Pretendard OFL 1.1 라이선스 전문
 ## 의존성
 
 런타임: `react`, `react-dom`, `react-router`, `pretendard`(SIL OFL 1.1). 개발: `vite`, `@vitejs/plugin-react`, `typescript`, 타입 정의. UI 키트 없음.
+
+## 다국어 (한국어·영어·일본어·중국어 간체)
+
+- 문구는 `src/i18n/`의 언어별 파일(`ko.ts`, `en.ts`, `ja.ts`, `zh.ts`)에 모여 있습니다. 라이브러리 없이 직접 만든 사전 방식이고, 화면에서는 `t().nav.login`처럼 부릅니다.
+- `ko.ts`가 기준입니다. 다른 파일은 `Messages` 타입(= `ko`의 모양)을 따라야 해서 항목이 빠지면 `npm run typecheck`에서 걸립니다.
+- 처음 접속하면 브라우저 언어(`navigator.languages`)를 따르고 맞는 것이 없으면 한국어입니다. 푸터(모든 화면)와 PC 머리글의 선택기에서 바꾸면 `localStorage`의 `mirinae.lang`에 남습니다.
+- 날짜·시간·금액은 `src/format.ts`가 언어에 맞춰 만듭니다(시간대는 늘 한국 시간, 통화는 늘 원화). 예: `2026.12.03(수) 19:30` / `Wed, Dec 3, 2026, 7:30 PM`, `154,000원` / `₩154,000`.
+- DB에서 오는 글(공연 제목, 공연장, 등급 이름, 공지 본문 등)은 번역하지 않습니다.
+- 백엔드 오류 문구는 한국어 고정입니다. 한국어 화면은 서버 문구를 그대로 쓰고, 다른 언어는 오류 코드로 사전(`err.code`)의 문구를 골라 보여 줍니다(`src/api.ts`의 `localizedMessage`).
+- 언어 추가(예: 번체): 사전 파일을 하나 만들고 `src/i18n/index.ts`의 `LANGS`·`DICT`와 사전의 `lang` 항목에 한 줄씩 더합니다.

@@ -1213,7 +1213,7 @@
   .page--detail {
     padding-bottom: calc(96px + var(--safe-bottom));
   }
-  .app--detail .gf__copy {
+  .app--detail .gf__ver {
     padding-bottom: calc(32px + 76px + var(--safe-bottom));
   }
 }

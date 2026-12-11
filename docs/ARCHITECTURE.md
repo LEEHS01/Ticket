@@ -139,7 +139,7 @@ Redis의 상태별 동작(통합 테스트 `RedisLossIT`, `RedisDownIT`, `RedisP
 - 루트 파일시스템 읽기 전용으로 실행 가능해야 한다(쓰기는 `/tmp`만).
 - 로그는 stdout에 JSON 한 줄씩. 파일에 쓰지 않는다.
 - `SIGTERM` 수신 시 새 요청을 막고 진행 중 요청을 끝낸 뒤 종료(롤링 업데이트 무중단).
-- 백엔드: `GET /healthz`(프로세스 생존), `GET /readyz`(MySQL 연결 기준. Redis가 죽었다고 Pod가 트래픽에서 빠지면 둘러보기까지 죽으므로 Redis 상태는 응답 본문의 `redis` 항목으로만 알린다).
+- 백엔드: `GET /api/version`(next: `{ version, commit, site }`. 이미지 빌드 인자 `APP_VERSION`·`APP_COMMIT`과 환경 변수 `SITE_NAME`. 화면 하단에 나온다. `docs/next/API-v4.md` 2장), `GET /healthz`(프로세스 생존), `GET /readyz`(MySQL 연결 기준. Redis가 죽었다고 Pod가 트래픽에서 빠지면 둘러보기까지 죽으므로 Redis 상태는 응답 본문의 `redis` 항목으로만 알린다).
 - DB 스키마 변경·시드는 서버 시작과 분리된 **별도 실행 모드**(`migrate` 인자)로 돌린다. 나중에 K8s Job으로 돌린다.
 - `.dockerignore`로 `target`, `node_modules`, `.env`, `.git` 제외.
 
@@ -164,7 +164,7 @@ Redis의 상태별 동작(통합 테스트 `RedisLossIT`, `RedisDownIT`, `RedisP
 | 오류 응답 | 스택·SQL·내부 경로를 노출하지 않음. 5xx는 고정 문구 + 요청 ID |
 | HTTP 헤더 | 백엔드는 보안 헤더 필터. 프론트 nginx에서 CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'` |
 | CORS | 같은 출처라 기본 **비활성** |
-| 프론트 | `dangerouslySetInnerHTML` 금지, 외부 스크립트·CDN·외부 이미지 금지, 비밀값을 번들에 넣지 않음. 토큰은 `sessionStorage`까지만(`localStorage` 금지) |
+| 프론트 | `dangerouslySetInnerHTML` 금지, 외부 스크립트·CDN·외부 이미지 금지, 비밀값을 번들에 넣지 않음. 토큰은 `sessionStorage`까지만(`localStorage` 금지. next: 고른 화면 언어처럼 개인정보가 아닌 설정만 `localStorage`에 둔다) |
 | 저작권 | 실제 공연 포스터·공연명·출연진·실제 사이트의 문구와 디자인을 쓰지 않는다. 공연 데이터는 전부 가상이다. 포스터는 사용자가 이 프로젝트용으로 직접 생성한 이미지를 프론트 정적 파일(`frontend/public/posters/{공연 id}.webp`, 작은 크기 `{id}-sm.webp`, 896×1200과 448×600)로 번들에 포함해 쓰고, 해당 파일이 없는 공연은 프론트가 4.1 `poster` 값으로 직접 그린다. 외부 주소의 이미지는 쓰지 않는다 |
 | 의존성 | 최소한으로. 프론트 `npm audit --omit=dev` high 이상 없음. 백엔드는 Spring Boot BOM으로 버전 관리 |
 

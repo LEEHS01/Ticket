@@ -4,18 +4,19 @@ import { api, toApiError, type ApiError, type PaymentMethod, type ShowDetail } f
 import { useAuth } from '../auth';
 import { clearBooking, getBooking, setHold, type BookingSession } from '../booking';
 import { invalidate, useResource } from '../data';
-import { clock, fullDateTime, PAYMENT_LABEL, seatLabel, spokenDuration, won } from '../format';
+import { clock, fullDateTime, paymentLabel, seatLabel, spokenDuration, won } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Badge, Notice, retryWaitSec, Spinner, useCountdown, useSecondsUntil } from '../components/bits';
 import { Icon } from '../components/Icon';
 import { Dialog } from '../components/overlay';
 import { PosterArt } from '../components/PosterArt';
 import { uuidv4 } from '../uuid';
+import { t } from '../i18n';
 
 export function ConfirmPage() {
   const { performanceId: pid } = useParams();
   const perfId = Number(pid);
-  usePageTitle('예매 확인·결제');
+  usePageTitle(t().confirm.title);
   // sessionStorage는 처음 한 번만 읽는다(확정 직후 clearBooking 뒤 다시 렌더될 때 예외가 나지 않게)
   const [s] = useState(() => getBooking(perfId));
   if (!s) return <Navigate to={`/book/${perfId}/queue`} replace />;
@@ -24,7 +25,7 @@ export function ConfirmPage() {
       <Navigate
         to={`/book/${perfId}/seats`}
         replace
-        state={s.hold ? { notice: { tone: 'warn', title: '좌석 확보 시간이 지났어요', message: '좌석을 다시 골라 주세요.' } } : undefined}
+        state={s.hold ? { notice: { tone: 'warn', title: t().confirm.holdExpired, message: t().confirm.pickAgainMsg } } : undefined}
       />
     );
   }
@@ -58,7 +59,7 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
   const inFlight = useRef(false);
   const finished = useRef(false); // 화면을 떠나는 중이면 더는 상태를 바꾸지 않는다
   const wait = useCountdown(retryWaitSec(error), error);
-  useBookingChrome('confirm', '예매 확인·결제', hold.expiresAt, '좌석 확보 남은 시간');
+  useBookingChrome('confirm', t().confirm.title, hold.expiresAt, t().confirm.holdTimeLeft);
 
   // 포스터용 공연 정보(실패해도 예매에는 영향 없음)
   const [show] = useResource<ShowDetail>(session.showId ? `show:${session.showId}` : null, (signal) => api.getShow(session.showId!, signal));
@@ -101,18 +102,18 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
           return;
         case 'HOLD_EXPIRED':
           setHold(perfId, null);
-          backToSeats('좌석 확보가 풀렸어요', e.message);
+          backToSeats(t().confirm.holdLost, e.message);
           return;
         case 'SEAT_TAKEN':
           setHold(perfId, null);
-          backToSeats('이미 판매된 좌석이 있어요', e.message);
+          backToSeats(t().confirm.alreadySold, e.message);
           return;
         case 'QUEUE_TOKEN_INVALID':
           finished.current = true;
           clearBooking();
           navigate(`/book/${perfId}/queue`, {
             replace: true,
-            state: { showId: session.showId, notice: { tone: 'warn', title: '입장 시간이 지나 대기열에 다시 들어왔어요', message: '순서가 되면 좌석을 다시 고를 수 있어요.' } },
+            state: { showId: session.showId, notice: { tone: 'warn', title: t().confirm.requeuedTitle, message: t().confirm.requeuedBody } },
           });
           return;
         case 'QUEUE_NOT_ADMITTED':
@@ -132,26 +133,26 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
   const meta = session.meta;
   const retrying = !!error?.isRetryable && keyRef.current !== null;
   const cta = pending ? (
-    <><Spinner /> 예매하는 중…</>
+    <><Spinner /> {t().confirm.booking}</>
   ) : wait > 0 ? (
-    `${wait}초 뒤에 다시 시도`
+    t().common.retryIn(wait)
   ) : retrying ? (
-    '다시 시도'
+    t().common.retry
   ) : (
-    '결제하고 예매 완료'
+    t().confirm.submit
   );
   const ctaDisabled = pending || wait > 0 || !allAgreed;
 
   return (
     <div className="page page--confirm">
       <div className="wrap confirm">
-        <h1 className="sr-only" tabIndex={-1}>예매 확인·결제</h1>
+        <h1 className="sr-only" tabIndex={-1}>{t().confirm.title}</h1>
         <p className="sr-only" aria-live="assertive">
-          {left === 60 ? '좌석 확보 시간이 1분 남았어요.' : left === 10 ? '10초 남았어요.' : ''}
+          {left === 60 ? t().confirm.oneMinute : left === 10 ? t().confirm.tenSeconds : ''}
         </p>
         <div className="confirm__main">
           <section className="csec" aria-labelledby="c1">
-            <h2 id="c1" className="csec__title">① 예매 정보</h2>
+            <h2 id="c1" className="csec__title">{t().confirm.sec1}</h2>
             <div className="cbox">
               <div className="cbox__show">
                 <span className="thumb thumb--72" aria-hidden="true">
@@ -163,7 +164,7 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
                 </div>
               </div>
               <dl className="cbox__seats">
-                <dt>좌석</dt>
+                <dt>{t().common.seats}</dt>
                 <dd>
                   <ul>
                     {session.heldSeats.map((st) => (
@@ -176,51 +177,51 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
                   </ul>
                 </dd>
               </dl>
-              <Link className="text-btn cbox__again" to={`/book/${perfId}/seats`}>좌석 다시 고르기</Link>
+              <Link className="text-btn cbox__again" to={`/book/${perfId}/seats`}>{t().confirm.pickAgain}</Link>
             </div>
           </section>
 
           <section className="csec" aria-labelledby="c2">
             <div className="csec__head">
-              <h2 id="c2" className="csec__title">② 예매자 정보</h2>
-              <span className="csec__aside">계정 정보로 예매돼요</span>
+              <h2 id="c2" className="csec__title">{t().confirm.sec2}</h2>
+              <span className="csec__aside">{t().confirm.byAccount}</span>
             </div>
             {user && (
               <dl className="buyer">
-                <div><dt>이름</dt><dd>{user.name}</dd></div>
-                <div><dt>이메일</dt><dd>{maskEmail(user.email)}</dd></div>
+                <div><dt>{t().common.name}</dt><dd>{user.name}</dd></div>
+                <div><dt>{t().common.email}</dt><dd>{maskEmail(user.email)}</dd></div>
               </dl>
             )}
           </section>
 
           <section className="csec" aria-labelledby="c3">
-            <h2 id="c3" className="csec__title">③ 티켓 수령</h2>
+            <h2 id="c3" className="csec__title">{t().confirm.sec3}</h2>
             <label className="rcard rcard--wide">
               <input type="radio" className="radio-dot" name="delivery" checked readOnly />
-              <span className="rcard__name">모바일 티켓</span>
-              <span className="rcard__aux">내 예매에서 확인</span>
+              <span className="rcard__name">{t().confirm.mobileTicket}</span>
+              <span className="rcard__aux">{t().confirm.seeInMy}</span>
             </label>
           </section>
 
           <section className="csec" aria-labelledby="c4">
             <div className="csec__head">
-              <h2 id="c4" className="csec__title">④ 결제 수단</h2>
-              <Badge kind="mock">실습용 모의 결제</Badge>
+              <h2 id="c4" className="csec__title">{t().confirm.sec4}</h2>
+              <Badge kind="mock">{t().confirm.mockPay}</Badge>
             </div>
             <fieldset className="paygrid">
-              <legend className="sr-only">결제 수단</legend>
+              <legend className="sr-only">{t().confirm.payMethod}</legend>
               {METHODS.map((m) => (
                 <label key={m} className="rcard">
                   <input type="radio" className="radio-dot" name="pay" value={m} checked={method === m} onChange={() => setMethod(m)} />
-                  <span className="rcard__name">{PAYMENT_LABEL[m]}</span>
+                  <span className="rcard__name">{paymentLabel(m)}</span>
                 </label>
               ))}
             </fieldset>
-            <p className="csec__note">카드 번호 같은 결제 정보는 받지 않아요. 고른 수단은 예매 내역에만 기록돼요.</p>
+            <p className="csec__note">{t().confirm.payNote}</p>
           </section>
 
           <section className="csec" aria-labelledby="c5">
-            <h2 id="c5" className="csec__title">⑤ 동의</h2>
+            <h2 id="c5" className="csec__title">{t().confirm.sec5}</h2>
             <div className="agree">
               <label className="check check--all">
                 <input
@@ -228,21 +229,21 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
                   checked={allAgreed}
                   onChange={(e) => setAgree({ cancel: e.target.checked, share: e.target.checked })}
                 />
-                <span className="check__text">전체 동의</span>
+                <span className="check__text">{t().common.agreeAll}</span>
               </label>
               <div className="agree__items">
                 <div className="agree__row">
                   <label className="check">
                     <input type="checkbox" checked={agree.cancel} onChange={(e) => setAgree((a) => ({ ...a, cancel: e.target.checked }))} />
-                    <span className="check__text"><span className="check__req">(필수)</span>취소 마감 시각과 취소 규정을 확인했어요</span>
+                    <span className="check__text"><span className="check__req">{t().common.required}</span>{t().confirm.agreeCancel}</span>
                   </label>
                   <button type="button" className="text-btn" onClick={() => setPolicy(true)}>
-                    보기 <Icon name="right" size={14} />
+                    {t().common.view} <Icon name="right" size={14} />
                   </button>
                 </div>
                 <label className="check">
                   <input type="checkbox" checked={agree.share} onChange={(e) => setAgree((a) => ({ ...a, share: e.target.checked }))} />
-                  <span className="check__text"><span className="check__req">(필수)</span>예매자 정보(이름)가 공연 주최 측에 전달되는 데 동의해요(실습 문구)</span>
+                  <span className="check__text"><span className="check__req">{t().common.required}</span>{t().confirm.agreeShare}</span>
                 </label>
               </div>
             </div>
@@ -252,35 +253,35 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
         </div>
 
         <aside className="paybox" aria-labelledby="paybox-h">
-          <h2 id="paybox-h" className="sr-only">결제 금액</h2>
+          <h2 id="paybox-h" className="sr-only">{t().confirm.amount}</h2>
           <p className={`paybox__timer${urgent ? ' is-urgent' : ''}`}>
-            <span>좌석 확보 남은 시간</span>
-            <span className="paybox__clock" role="timer" aria-label={`좌석 확보 남은 시간 ${spokenDuration(left)}`}>
+            <span>{t().confirm.holdTimeLeft}</span>
+            <span className="paybox__clock" role="timer" aria-label={`${t().confirm.holdTimeLeft} ${spokenDuration(left)}`}>
               <span aria-hidden="true">{clock(left)}</span>
             </span>
           </p>
           <hr className="paybox__line" />
           <dl className="paybox__rows">
-            <div><dt>티켓 금액</dt><dd>{won(hold.totalPrice)}</dd></div>
-            <div><dt>예매 수수료</dt><dd>0원</dd></div>
+            <div><dt>{t().confirm.ticketPrice}</dt><dd>{won(hold.totalPrice)}</dd></div>
+            <div><dt>{t().confirm.fee}</dt><dd>{won(0)}</dd></div>
           </dl>
           <hr className="paybox__line" />
           <p className="paybox__total">
-            <span>총 결제 금액</span>
+            <span>{t().confirm.total}</span>
             <strong>{won(hold.totalPrice)}</strong>
           </p>
           <button type="button" className="btn btn--primary btn--l btn--block paybox__cta" onClick={() => void confirm()} disabled={ctaDisabled}>
             {cta}
           </button>
-          {!allAgreed && <p className="paybox__hint">필수 동의를 모두 체크하면 누를 수 있어요</p>}
-          <p className="paybox__note">실제 결제는 일어나지 않아요</p>
+          {!allAgreed && <p className="paybox__hint">{t().confirm.agreeHint}</p>}
+          <p className="paybox__note">{t().confirm.noRealPay}</p>
         </aside>
       </div>
 
       {/* 모바일 하단 고정 막대 76 */}
       <div className="paybar">
         <p className="paybar__total">
-          <span className="sr-only">총 결제 금액 </span>총 <strong className="tnum">{won(hold.totalPrice)}</strong>
+          <span className="sr-only">{t().confirm.total} </span><span aria-hidden="true">{t().confirm.totalShort} </span><strong className="tnum">{won(hold.totalPrice)}</strong>
         </p>
         <button type="button" className="btn btn--primary btn--l paybar__cta" onClick={() => void confirm()} disabled={ctaDisabled}>
           {cta}
@@ -290,36 +291,36 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
       <Dialog
         open={policy}
         onClose={() => setPolicy(false)}
-        title="취소 규정"
-        actions={<button type="button" className="btn btn--primary btn--m" onClick={() => setPolicy(false)}>확인</button>}
+        title={t().confirm.policyTitle}
+        actions={<button type="button" className="btn btn--primary btn--m" onClick={() => setPolicy(false)}>{t().common.ok}</button>}
       >
         <table className="ctable ctable--dialog">
-          <caption className="sr-only">취소 규정</caption>
-          <thead><tr><th scope="col">취소 가능 시점</th><th scope="col">수수료</th></tr></thead>
+          <caption className="sr-only">{t().confirm.policyTitle}</caption>
+          <thead><tr><th scope="col">{t().cancelTable.when}</th><th scope="col">{t().cancelTable.fee}</th></tr></thead>
           <tbody>
-            <tr><td>예매 후 ~ 회차 시작 전</td><td>없음</td></tr>
-            <tr><td>회차 시작 이후</td><td>취소할 수 없음</td></tr>
+            <tr><td>{t().cancelTable.before}</td><td>{t().cancelTable.none}</td></tr>
+            <tr><td>{t().cancelTable.after}</td><td>{t().cancelTable.impossible}</td></tr>
           </tbody>
         </table>
-        <p>취소는 내 예매에서 할 수 있어요. 실습 서비스라 실제 환불은 일어나지 않아요.</p>
+        <p>{t().confirm.policyNote}</p>
       </Dialog>
 
       <Dialog
         open={expired}
         onClose={() => undefined}
         backdropClose={false}
-        title="좌석 확보 시간이 지났어요"
+        title={t().confirm.holdExpired}
         actions={
           <button
             type="button"
             className="btn btn--primary btn--m"
-            onClick={() => backToSeats('좌석 확보 시간이 지났어요', '좌석이 다시 풀렸어요. 남아 있는 좌석에서 다시 골라 주세요.')}
+            onClick={() => backToSeats(t().confirm.holdExpired, t().confirm.expiredRetry)}
           >
-            좌석 다시 고르기
+            {t().confirm.pickAgain}
           </button>
         }
       >
-        <p>고른 좌석이 다시 풀렸어요. 남아 있는 좌석에서 다시 골라 주세요.</p>
+        <p>{t().confirm.expiredBody}</p>
       </Dialog>
     </div>
   );
@@ -329,31 +330,31 @@ function ConfirmError({ error, showId }: { error: ApiError; showId: number | nul
   switch (error.code) {
     case 'NETWORK_ERROR':
       return (
-        <Notice tone="error" title="예매 결과를 확인하지 못했어요">
+        <Notice tone="error" title={t().confirm.unknownResult}>
           <p>{error.message}</p>
-          <p>다시 시도해도 같은 예매로 처리되어 두 번 예매되지 않아요.</p>
+          <p>{t().confirm.idempotent}</p>
         </Notice>
       );
     case 'RATE_LIMITED':
-      return <Notice tone="warn" title="요청이 잠시 막혔어요"><p>{error.message}</p></Notice>;
+      return <Notice tone="warn" title={t().common.blocked}><p>{error.message}</p></Notice>;
     case 'BOOKING_LIMIT_EXCEEDED':
       return (
-        <Notice tone="warn" title="이 회차는 한 계정에 4석까지 예매할 수 있어요" actions={<Link className="btn btn--line btn--s" to="/my/reservations">내 예매 보기</Link>}>
+        <Notice tone="warn" title={t().confirm.limitTitle} actions={<Link className="btn btn--line btn--s" to="/my/reservations">{t().common.viewMyBookings}</Link>}>
           <p>{error.message}</p>
-          <p>이미 예매한 좌석과 합쳐 4석을 넘지 않도록 좌석을 줄여 다시 골라 주세요.</p>
+          <p>{t().confirm.limitBody}</p>
         </Notice>
       );
     case 'NOT_ON_SALE':
       return (
-        <Notice tone="warn" title="지금은 예매할 수 없는 회차예요" actions={showId ? <Link className="btn btn--line btn--s" to={`/shows/${showId}`}>다른 회차 보기</Link> : undefined}>
+        <Notice tone="warn" title={t().confirm.notOnSale} actions={showId ? <Link className="btn btn--line btn--s" to={`/shows/${showId}`}>{t().confirm.otherTimes}</Link> : undefined}>
           <p>{error.message}</p>
         </Notice>
       );
     default:
       return (
-        <Notice tone="error" title={error.isServerTrouble ? '잠시 후 다시 시도해 주세요' : '예매하지 못했어요'} requestId={error.supportId}>
+        <Notice tone="error" title={error.isServerTrouble ? t().common.tryLater : t().confirm.failed} requestId={error.supportId}>
           <p>{error.message}</p>
-          {error.isRetryable && <p>결제하고 예매 완료 단추로 다시 시도할 수 있어요. 같은 예매로 처리되어 두 번 예매되지 않아요.</p>}
+          {error.isRetryable && <p>{t().confirm.retryHint}</p>}
         </Notice>
       );
   }

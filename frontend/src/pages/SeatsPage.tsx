@@ -3,12 +3,13 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { api, toApiError, type ApiError, type Seat, type SeatMap as SeatMapData } from '../api';
 import { clearBooking, getBooking, setHold, setShowId, type HeldSeat } from '../booking';
 import { useIsMobile } from '../data';
-import { clock, seatLabel, shortDateTime, spokenDuration, won } from '../format';
+import { clock, num, seatLabel, shortDateTime, spokenDuration, won } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Notice, readNotice, retryDelayMs, retryWaitSec, Spinner, useCountdown, usePoller, useSecondsUntil, type NoticeData } from '../components/bits';
 import { Icon } from '../components/Icon';
 import { Dialog, useToast } from '../components/overlay';
 import { SeatLegend, SeatMap } from '../components/SeatMap';
+import { t } from '../i18n';
 
 /** 좌석 상태 갱신 간격(계약: 3~5초). 탭이 숨겨지면 멈추고, 다시 보이면 즉시 갱신 */
 const SEAT_POLL_MS = 4000;
@@ -20,7 +21,7 @@ export function SeatsPage() {
   const perfId = Number(pid);
   // 진입 시 한 번만 읽는다(렌더 중 sessionStorage 상태 변화에 흔들리지 않게)
   const [session] = useState(() => getBooking(perfId));
-  usePageTitle('좌석 선택');
+  usePageTitle(t().seats.title);
   // 토큰 없이 바로 들어오면 대기열부터(서버도 막지만 화면에서도 순서를 지킨다)
   if (!session) return <Navigate to={`/book/${perfId}/queue`} replace />;
   return <SeatsInner key={perfId} perfId={perfId} admittedUntil={session.admittedUntil} />;
@@ -48,7 +49,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
   const initialized = useRef(false);
   const left = useSecondsUntil(admittedUntil);
   const [timeUp, setTimeUp] = useState(false);
-  useBookingChrome('seats', '좌석 선택', admittedUntil, '좌석 선택 남은 시간');
+  useBookingChrome('seats', t().seats.title, admittedUntil, t().seats.timeLeft);
 
   const token = () => getBooking(perfId)?.queueToken ?? '';
 
@@ -60,7 +61,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
         clearBooking();
         navigate(`/book/${perfId}/queue`, {
           replace: true,
-          state: { showId, notice: { tone: 'warn', title: '입장 시간이 지나 대기열에 다시 들어왔어요', message: '순서가 되면 좌석 화면으로 다시 넘어가요.' } },
+          state: { showId, notice: { tone: 'warn', title: t().confirm.requeuedTitle, message: t().seats.requeuedBody } },
         });
         return true;
       }
@@ -91,7 +92,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
         });
         if (lost.length === 0) return prev;
         const names = lost.map((id) => byId.get(id)).filter((s): s is Seat => !!s).map(seatLabel).join(', ');
-        setNotice({ tone: 'warn', title: '방금 다른 분이 고른 좌석이 있어요', message: `${names} 좌석을 선택에서 뺐어요. 다시 골라 주세요.` });
+        setNotice({ tone: 'warn', title: t().seats.takenTitle, message: t().seats.takenRemoved(names) });
         const next = new Set(prev);
         lost.forEach((id) => next.delete(id));
         return next;
@@ -140,7 +141,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
     } catch {
       return;
     }
-    toast('두 손가락으로 확대할 수 있어요');
+    toast(t().seats.pinchHint);
   }, [mobile, map, toast]);
 
   function toggle(seat: Seat) {
@@ -148,7 +149,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
       const next = new Set(prev);
       if (next.has(seat.id)) next.delete(seat.id);
       else if (next.size >= MAX_SEATS) {
-        toast(`한 번에 ${MAX_SEATS}석까지 고를 수 있어요`);
+        toast(t().seats.maxHint(MAX_SEATS));
         return prev;
       } else next.add(seat.id);
       return next;
@@ -185,8 +186,8 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
         setSelected((prev) => new Set([...prev].filter((id) => !taken.includes(id))));
         setNotice({
           tone: 'warn',
-          title: '방금 다른 분이 고른 좌석이 있어요. 다시 골라 주세요',
-          message: names.length ? `${names.join(', ')} 좌석을 선택에서 뺐어요. 나머지 좌석은 고른 채로 두었어요.` : e.message,
+          title: t().seats.takenTitleLong,
+          message: names.length ? t().seats.takenKept(names.join(', ')) : e.message,
         });
         api.getSeats(perfId, token()).then(apply, () => undefined);
       } else {
@@ -217,10 +218,10 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
       open={timeUp}
       onClose={() => undefined}
       backdropClose={false}
-      title="좌석 선택 시간이 지났어요"
-      actions={<button type="button" className="btn btn--primary btn--m" onClick={() => void leaveToShow()}>공연 정보로</button>}
+      title={t().seats.timeUp}
+      actions={<button type="button" className="btn btn--primary btn--m" onClick={() => void leaveToShow()}>{t().common.toShowInfo}</button>}
     >
-      <p>입장 시간이 끝나 고르던 좌석이 풀렸어요. 다시 예매하려면 공연 정보에서 회차를 골라 주세요.</p>
+      <p>{t().seats.timeUpBody}</p>
     </Dialog>
   );
 
@@ -229,8 +230,8 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
       return (
         <div className="page page--seats">
           <div className="wrap">
-            <h1 className="sr-only" tabIndex={-1}>좌석 선택</h1>
-            <Notice tone="error" title="좌석 정보를 불러오지 못했어요" requestId={loadError.supportId} actions={<Link className="btn btn--line btn--s" to="/">홈으로</Link>}>
+            <h1 className="sr-only" tabIndex={-1}>{t().seats.title}</h1>
+            <Notice tone="error" title={t().seats.loadFailed} requestId={loadError.supportId} actions={<Link className="btn btn--line btn--s" to="/">{t().common.toHome}</Link>}>
               <p>{loadError.message}</p>
             </Notice>
           </div>
@@ -240,10 +241,10 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
     return (
       <div className="page page--seats" aria-busy="true">
         <div className="wrap">
-          <h1 className="sr-only" tabIndex={-1}>좌석 선택</h1>
-          <p className="sr-only" role="status">좌석 배치도를 불러오는 중</p>
+          <h1 className="sr-only" tabIndex={-1}>{t().seats.title}</h1>
+          <p className="sr-only" role="status">{t().seats.loadingMap}</p>
           {loadError && (
-            <Notice tone="warn" title="잠시 후 다시 시도할게요" actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>지금 다시 시도</button>}>
+            <Notice tone="warn" title={t().common.retryLaterAuto} actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>{t().common.retryNow}</button>}>
               <p>{loadError.message}</p>
             </Notice>
           )}
@@ -267,21 +268,21 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
       {stale && loadError && (
         <Notice
           tone="warn"
-          title="좌석 상태를 새로 받지 못하고 있어요"
-          actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>지금 다시 시도</button>}
+          title={t().seats.stale}
+          actions={<button type="button" className="btn btn--line btn--s" onClick={() => setKick((n) => n + 1)}>{t().common.retryNow}</button>}
         >
-          <p>{loadError.message} 화면의 좌석 상태가 최신이 아닐 수 있어요. 잠시 후 자동으로 다시 시도해요.</p>
+          <p>{loadError.message} {t().seats.staleBody}</p>
         </Notice>
       )}
       {holdError && (
         <Notice
           tone={holdError.code === 'RATE_LIMITED' || holdError.code === 'NOT_ON_SALE' ? 'warn' : 'error'}
-          title={holdError.isServerTrouble ? '잠시 후 다시 시도해 주세요' : '좌석을 확보하지 못했어요'}
+          title={holdError.isServerTrouble ? t().common.tryLater : t().seats.holdFailed}
           requestId={holdError.supportId}
           actions={
             holdError.isRetryable ? (
               <button type="button" className="btn btn--line btn--s" onClick={() => void hold()} disabled={pending || holdWait > 0}>
-                {holdWait > 0 ? `${holdWait}초 뒤에 다시 시도` : '다시 시도'}
+                {holdWait > 0 ? t().common.retryIn(holdWait) : t().common.retry}
               </button>
             ) : undefined
           }
@@ -293,20 +294,20 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
   );
 
   const submitLabel = pending ? (
-    <><Spinner /> 좌석 확보하는 중…</>
-  ) : picked.length === 0 ? '좌석을 골라 주세요' : '좌석 선택 완료';
+    <><Spinner /> {t().seats.holding}</>
+  ) : picked.length === 0 ? t().seats.pickFirst : t().seats.done;
 
   return (
     <div className="page page--seats">
-      <h1 className="sr-only" tabIndex={-1}>좌석 선택</h1>
-      <p className="sr-only" aria-live="polite">{picked.length}석 선택, 합계 {won(total)}</p>
+      <h1 className="sr-only" tabIndex={-1}>{t().seats.title}</h1>
+      <p className="sr-only" aria-live="polite">{t().seats.live(picked.length, won(total))}</p>
 
       {/* 모바일: 등급 범례 칩 줄(누르면 그 등급 좌석 강조) */}
-      <div className="gradechips" role="group" aria-label="등급 강조">
+      <div className="gradechips" role="group" aria-label={t().seats.gradeFocus}>
         {map.grades.map((g, i) => (
           <button key={g.code} type="button" className="chip gradechip" aria-pressed={highlight === g.code} onClick={() => setHighlight((h) => (h === g.code ? null : g.code))}>
             <span className={`swatch g${i}`} aria-hidden="true" />
-            {g.code} {g.price.toLocaleString('ko-KR')}
+            {g.code} {num(g.price)}
           </button>
         ))}
       </div>
@@ -328,36 +329,36 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
             <p className="selbox__meta">{shortDateTime(map.performance.startsAt)} · {map.performance.venue}</p>
             {left !== null && (
               <p className={`selbox__timer${urgent ? ' is-urgent' : ''}`}>
-                <span>좌석 선택 남은 시간</span>
-                <span className="selbox__clock" role="timer" aria-label={`좌석 선택 남은 시간 ${spokenDuration(left)}`}>
+                <span>{t().seats.timeLeft}</span>
+                <span className="selbox__clock" role="timer" aria-label={`${t().seats.timeLeft} ${spokenDuration(left)}`}>
                   <span aria-hidden="true">{clock(left)}</span>
                 </span>
               </p>
             )}
             <hr className="selbox__line" />
-            <p className="selbox__label">등급</p>
+            <p className="selbox__label">{t().seats.grade}</p>
             <ul className="selbox__grades">
               {map.grades.map((g, i) => (
                 <li key={g.code}>
                   <span className={`swatch g${i}`} aria-hidden="true" />
                   <span className="selbox__gname">{g.name}</span>
                   <span className="selbox__gprice">{won(g.price)}</span>
-                  <span className="selbox__gleft">잔여 {remaining.get(g.code) ?? 0}</span>
+                  <span className="selbox__gleft">{t().common.remaining(remaining.get(g.code) ?? 0)}</span>
                 </li>
               ))}
             </ul>
             <hr className="selbox__line" />
             <p className="selbox__label">
-              선택한 좌석 <span className="tnum">{picked.length}/{MAX_SEATS}</span>
+              {t().seats.pickedLabel} <span className="tnum">{picked.length}/{MAX_SEATS}</span>
             </p>
             {picked.length === 0 ? (
-              <p className="selbox__empty">배치도에서 좌석을 눌러 고르세요. 최대 {MAX_SEATS}석</p>
+              <p className="selbox__empty">{t().seats.emptyHint(MAX_SEATS)}</p>
             ) : (
               <ul className="selbox__picked">
                 {picked.map((s) => (
                   <li key={s.id}>
                     <span>{seatLabel(s)} · {gradeOf.get(s.grade)?.name} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
-                    <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={`${seatLabel(s)} 빼기`}>
+                    <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={t().seats.remove(seatLabel(s))}>
                       <Icon name="close" size={16} />
                     </button>
                   </li>
@@ -366,14 +367,14 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
             )}
             <hr className="selbox__line" />
             <p className="selbox__total">
-              <span>합계</span>
+              <span>{t().seats.sum}</span>
               <strong className="tnum">{won(total)}</strong>
             </p>
             <button type="button" className="btn btn--primary btn--l btn--block" onClick={() => void hold()} disabled={pending || picked.length === 0}>
               {submitLabel}
             </button>
             <button type="button" className="text-btn selbox__reset" onClick={() => setSelected(new Set())} disabled={picked.length === 0 || pending}>
-              다시 선택
+              {t().seats.reset}
             </button>
           </aside>
         </div>
@@ -390,23 +391,23 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
         >
           <span className="seatsheet__handle" aria-hidden="true" />
           <span className="seatsheet__sum">
-            선택 <span className="tnum">{picked.length}</span>석 · <span className="tnum">{won(total)}</span>
+            <span className="tnum">{t().seats.summary(picked.length, won(total))}</span>
           </span>
           <span className="seatsheet__more">
-            {expanded ? '접기' : '펼치기'}
+            {expanded ? t().seats.collapse : t().seats.expand}
             <Icon name={expanded ? 'down' : 'up'} size={16} />
           </span>
         </button>
         {expanded && (
           <div className="seatsheet__list" id="seatsheet-list">
             {picked.length === 0 ? (
-              <p className="selbox__empty">배치도에서 좌석을 눌러 고르세요. 최대 {MAX_SEATS}석</p>
+              <p className="selbox__empty">{t().seats.emptyHint(MAX_SEATS)}</p>
             ) : (
               <ul className="selbox__picked">
                 {picked.map((s) => (
                   <li key={s.id}>
                     <span>{seatLabel(s)} · {gradeOf.get(s.grade)?.name} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
-                    <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={`${seatLabel(s)} 빼기`}>
+                    <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={t().seats.remove(seatLabel(s))}>
                       <Icon name="close" size={16} />
                     </button>
                   </li>
