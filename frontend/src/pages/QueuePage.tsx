@@ -6,7 +6,7 @@ import { num, shortDateTime } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Illust, retryDelayMs, retryWaitSec, Notice, readNotice, Spinner, useCountdown, usePoller } from '../components/bits';
 import { PosterArt } from '../components/PosterArt';
-import { t } from '../i18n';
+import { t, useLang } from '../i18n';
 
 /** 숨겨진 탭의 대기 상태 확인 간격. 서버는 30초 동안 폴링이 없으면 대기열에서 뺀다(계약 3.2.1). */
 const HIDDEN_POLL_MS = 10_000;
@@ -30,6 +30,7 @@ export function QueuePage() {
   const failures = useRef(0);
   const [kick, setKick] = useState(0);
   const [show, setShow] = useState<ShowDetail | null>(null);
+  const lang = useLang();
   const [enterAttempt, setEnterAttempt] = useState(0);
   const enterRef = useRef<Promise<QueueState> | null>(null);
   const [storedShowId] = useState(() => getBooking(perfId)?.showId ?? null);
@@ -82,7 +83,7 @@ export function QueuePage() {
     const ac = new AbortController();
     api.getShow(showId, ac.signal).then(setShow, () => undefined);
     return () => ac.abort();
-  }, [showId]);
+  }, [showId, lang]);
 
   // 2) 대기 상태 폴링: 서버가 알려준 pollAfterSeconds 간격, 숨김 탭은 10초, 429면 Retry-After,
   //    서버 일시 장애(5xx)·연결 끊김이면 화면을 버리지 않고 간격을 늘려 계속 확인한다.

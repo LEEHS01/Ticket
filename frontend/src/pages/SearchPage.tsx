@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Genre, SaleStatus, ShowSummary } from '../api';
 import { useRanking, useSearch, useShowList } from '../data';
-import { genreLabel, GENRES, statusLabel } from '../format';
+import { genreLabel, GENRES, regionLabel, statusLabel } from '../format';
 import { pushRecent } from '../recent';
 import { usePageTitle } from '../shell';
 import { EmptyState, Illust, LoadError } from '../components/bits';
@@ -120,7 +120,7 @@ export function SearchPage() {
                     {[
                       ...genres.map((g) => ({ key: 'genre' as const, v: g, label: genreLabel(g), cur: genres })),
                       ...statuses.map((s) => ({ key: 'status' as const, v: s, label: statusLabel(s), cur: statuses })),
-                      ...regions.map((r) => ({ key: 'region' as const, v: r, label: r, cur: regions })),
+                      ...regions.map((r) => ({ key: 'region' as const, v: r, label: regionLabel(r), cur: regions })),
                     ].map((f) => (
                       <button key={`${f.key}-${f.v}`} type="button" className="chip is-on" onClick={() => toggle(f.key, f.cur, f.v)} aria-label={t().search.removeFilter(f.label)}>
                         {f.label}
@@ -228,7 +228,7 @@ function Filters({
       {/* 지역은 지역 데이터(v4 region)가 있을 때만 */}
       {regionOptions.length > 0 && (
         <FilterGroup title={t().search.region}>
-          {regionOptions.map((r) => <CheckChip key={r} on={regions.includes(r)} label={r} onClick={() => onToggle('region', regions, r)} />)}
+          {regionOptions.map((r) => <CheckChip key={r} on={regions.includes(r)} label={regionLabel(r)} onClick={() => onToggle('region', regions, r)} />)}
         </FilterGroup>
       )}
     </div>

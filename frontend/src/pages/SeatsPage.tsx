@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { api, toApiError, type ApiError, type Seat, type SeatMap as SeatMapData } from '../api';
 import { clearBooking, getBooking, setHold, setShowId, type HeldSeat } from '../booking';
 import { useIsMobile } from '../data';
-import { clock, num, seatLabel, shortDateTime, spokenDuration, won } from '../format';
+import { clock, gradeLabel, gradeName, num, seatLabel, shortDateTime, spokenDuration, won } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Notice, readNotice, retryDelayMs, retryWaitSec, Spinner, useCountdown, usePoller, useSecondsUntil, type NoticeData } from '../components/bits';
 import { Icon } from '../components/Icon';
@@ -341,7 +341,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
               {map.grades.map((g, i) => (
                 <li key={g.code}>
                   <span className={`swatch g${i}`} aria-hidden="true" />
-                  <span className="selbox__gname">{g.name}</span>
+                  <span className="selbox__gname">{gradeLabel(g.name)}</span>
                   <span className="selbox__gprice">{won(g.price)}</span>
                   <span className="selbox__gleft">{t().common.remaining(remaining.get(g.code) ?? 0)}</span>
                 </li>
@@ -357,7 +357,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
               <ul className="selbox__picked">
                 {picked.map((s) => (
                   <li key={s.id}>
-                    <span>{seatLabel(s)} · {gradeOf.get(s.grade)?.name} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
+                    <span>{seatLabel(s)} · {gradeName(s.grade, map.grades)} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
                     <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={t().seats.remove(seatLabel(s))}>
                       <Icon name="close" size={16} />
                     </button>
@@ -406,7 +406,7 @@ function SeatsInner({ perfId, admittedUntil }: { perfId: number; admittedUntil: 
               <ul className="selbox__picked">
                 {picked.map((s) => (
                   <li key={s.id}>
-                    <span>{seatLabel(s)} · {gradeOf.get(s.grade)?.name} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
+                    <span>{seatLabel(s)} · {gradeName(s.grade, map.grades)} {won(gradeOf.get(s.grade)?.price ?? 0)}</span>
                     <button type="button" className="icon-btn selbox__x" onClick={() => toggle(s)} aria-label={t().seats.remove(seatLabel(s))}>
                       <Icon name="close" size={16} />
                     </button>

@@ -17,17 +17,21 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import com.ticketing.common.Lang;
 import com.ticketing.seat.SeatRepository;
 
 @Repository
 public class JdbcReservationRepository implements ReservationRepository {
 
     private static final String SELECT = """
-            SELECT r.id, r.code, r.performance_id, p.starts_at, s.id AS show_id, s.title, s.venue, r.total_price, r.payment_method,
+            SELECT r.id, r.code, r.performance_id, p.starts_at, s.id AS show_id,
+                   COALESCE(NULLIF(t.title, ''), s.title) AS title, COALESCE(NULLIF(t.venue, ''), s.venue) AS venue,
+                   r.total_price, r.payment_method,
                    r.name, r.email_hash, r.email_masked, r.status, r.created_at, r.cancelled_at
               FROM reservations r
               JOIN performances p ON p.id = r.performance_id
               JOIN shows s ON s.id = p.show_id
+              LEFT JOIN show_translations t ON t.show_id = s.id AND t.lang = :lang
             """;
 
     private final JdbcClient jdbc;
@@ -84,13 +88,13 @@ public class JdbcReservationRepository implements ReservationRepository {
 
     @Override
     public List<ReservationRow> findByUser(long userId) {
-        return jdbc.sql(SELECT + " WHERE r.user_id = :u ORDER BY r.created_at DESC, r.id DESC")
+        return jdbc.sql(SELECT + " WHERE r.user_id = :u ORDER BY r.created_at DESC, r.id DESC").param("lang", Lang.current().code())
                 .param("u", userId).query(JdbcReservationRepository::map).list();
     }
 
     @Override
     public Optional<ReservationRow> findByCodeAndUserForUpdate(String code, long userId) {
-        return jdbc.sql(SELECT + " WHERE r.code = :code AND r.user_id = :u FOR UPDATE OF r")
+        return jdbc.sql(SELECT + " WHERE r.code = :code AND r.user_id = :u FOR UPDATE OF r").param("lang", Lang.current().code())
                 .param("code", code).param("u", userId).query(JdbcReservationRepository::map).optional();
     }
 

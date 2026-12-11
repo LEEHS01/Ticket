@@ -316,6 +316,8 @@ async function rawRequest<T>(path: string, init: Req = {}): Promise<T> {
       method: init.method ?? 'GET',
       headers: {
         Accept: 'application/json',
+        // 공연·공지처럼 DB에 든 글을 고른 화면 언어로 받는다(번역이 없으면 서버가 한국어 원문을 준다)
+        'Accept-Language': getLang(),
         ...(init.body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {}),
         ...init.headers,
       },

@@ -17,12 +17,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.ticketing.common.Lang;
+
 /** 모든 쿼리는 고정 SQL + 이름 있는 매개변수 바인딩만 사용한다(검색어 LIKE도 바인딩). */
 @Repository
 public class JdbcShowRepository implements ShowRepository {
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() { };
     private static final TypeReference<List<Integer>> INTS = new TypeReference<>() { };
+
+    /** 요청 언어의 번역 열(없으면 NULL). mapShow가 NULL·빈 값이면 원문을 쓴다. */
+    private static final String T_COLUMNS = """
+            t.title AS t_title, t.tagline AS t_tagline, t.venue AS t_venue, t.age_rating AS t_age_rating,
+                               t.cast_members AS t_cast_members, t.description AS t_description, t.notices AS t_notices
+            """;
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
@@ -35,14 +43,19 @@ public class JdbcShowRepository implements ShowRepository {
     @Override
     public List<ShowRow> findAll(Genre genre, String likePattern, String region) {
         return jdbc.sql("""
-                        SELECT * FROM shows
-                         WHERE (:genre IS NULL OR genre = :genre)
-                           AND (:region IS NULL OR region = :region)
+                        SELECT s.*, """ + T_COLUMNS + """
+                          FROM shows s
+                          LEFT JOIN show_translations t ON t.show_id = s.id AND t.lang = :lang
+                         WHERE (:genre IS NULL OR s.genre = :genre)
+                           AND (:region IS NULL OR s.region = :region)
                            AND (:pattern IS NULL
-                                OR title LIKE :pattern ESCAPE '\\\\'
-                                OR venue LIKE :pattern ESCAPE '\\\\')
-                         ORDER BY id
+                                OR s.title LIKE :pattern ESCAPE '\\\\'
+                                OR s.venue LIKE :pattern ESCAPE '\\\\'
+                                OR t.title LIKE :pattern ESCAPE '\\\\'
+                                OR t.venue LIKE :pattern ESCAPE '\\\\')
+                         ORDER BY s.id
                         """)
+                .param("lang", Lang.current().code())
                 .param("genre", genre == null ? null : genre.name())
                 .param("pattern", likePattern)
                 .param("region", region)
@@ -52,7 +65,14 @@ public class JdbcShowRepository implements ShowRepository {
 
     @Override
     public Optional<ShowRow> findById(long id) {
-        return jdbc.sql("SELECT * FROM shows WHERE id = :id").param("id", id).query(this::mapShow).optional();
+        return jdbc.sql("""
+                        SELECT s.*, """ + T_COLUMNS + """
+                          FROM shows s
+                          LEFT JOIN show_translations t ON t.show_id = s.id AND t.lang = :lang
+                         WHERE s.id = :id
+                        """)
+                .param("lang", Lang.current().code())
+                .param("id", id).query(this::mapShow).optional();
     }
 
     @Override
@@ -130,11 +150,15 @@ public class JdbcShowRepository implements ShowRepository {
     @Override
     public Optional<PerformanceInfo> findPerformance(long performanceId) {
         return jdbc.sql("""
-                        SELECT p.id, p.show_id, p.starts_at, s.title, s.venue, s.sale_opens_at,
+                        SELECT p.id, p.show_id, p.starts_at,
+                               COALESCE(NULLIF(t.title, ''), s.title) AS title,
+                               COALESCE(NULLIF(t.venue, ''), s.venue) AS venue, s.sale_opens_at,
                                s.seat_rows, s.seats_per_row, s.aisle_after
                           FROM performances p JOIN shows s ON s.id = p.show_id
+                          LEFT JOIN show_translations t ON t.show_id = s.id AND t.lang = :lang
                          WHERE p.id = :id
                         """)
+                .param("lang", Lang.current().code())
                 .param("id", performanceId)
                 .query((rs, n) -> new PerformanceInfo(rs.getLong("id"), rs.getLong("show_id"), rs.getString("title"),
                         rs.getString("venue"), rs.getTimestamp("starts_at").toInstant(),
@@ -146,23 +170,29 @@ public class JdbcShowRepository implements ShowRepository {
     private ShowRow mapShow(ResultSet rs, int rowNum) throws SQLException {
         return new ShowRow(
                 rs.getLong("id"),
-                rs.getString("title"),
-                rs.getString("tagline"),
+                text(rs, "title"),
+                text(rs, "tagline"),
                 Genre.valueOf(rs.getString("genre")),
-                rs.getString("venue"),
+                text(rs, "venue"),
                 rs.getString("region"),
                 rs.getTimestamp("sale_opens_at").toInstant(),
-                rs.getString("age_rating"),
+                text(rs, "age_rating"),
                 rs.getInt("running_minutes"),
-                read(rs.getString("cast_members"), STRINGS),
-                rs.getString("description"),
-                read(rs.getString("notices"), STRINGS),
+                read(text(rs, "cast_members"), STRINGS),
+                text(rs, "description"),
+                read(text(rs, "notices"), STRINGS),
                 rs.getInt("poster_seed"),
                 rs.getInt("poster_hue"),
                 rs.getInt("seat_rows"),
                 rs.getInt("seats_per_row"),
                 read(rs.getString("aisle_after"), INTS),
                 rs.getTimestamp("created_at").toInstant());
+    }
+
+    /** 번역 열(t_열이름)에 값이 있으면 그것을, 없으면 원문 열을 쓴다. */
+    private static String text(ResultSet rs, String column) throws SQLException {
+        String translated = rs.getString("t_" + column);
+        return translated == null || translated.isBlank() ? rs.getString(column) : translated;
     }
 
     private <T> T read(String value, TypeReference<T> type) {

@@ -89,6 +89,10 @@ export const ko = {
 
   lang: { label: '언어', ko: '한국어', en: 'English', ja: '日本語', zh: '简体中文' },
 
+  /** 서버가 한국어로 주는, 종류가 정해진 값. 한국어 화면은 받은 그대로 쓴다(빈 사전). */
+  gradeNames: {} as Record<string, string>,
+  regions: {} as Record<string, string>,
+
   version: {
     label: '버전 정보',
     front: '화면',
@@ -212,7 +216,7 @@ export const ko = {
     next: '다음 배너',
     pause: '자동 넘김 멈춤',
     play: '자동 넘김 시작',
-    ofTotal: (total: number) => `전체 ${total}개 중 `,
+    ofTotal: (at: number, total: number) => `전체 ${total}개 중 ${at}번째`,
   },
 
   searchBox: {

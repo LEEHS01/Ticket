@@ -241,8 +241,8 @@ export function HeroBanner({ banners, shows }: { banners: Load<Banner[]>; shows:
           </button>
         )}
         <span className="hero__count">
-          <span className="sr-only">{t().hero.ofTotal(total)}</span>
-          {at + 1} <span aria-hidden="true">/</span> {total}
+          <span className="sr-only">{t().hero.ofTotal(at + 1, total)}</span>
+          <span aria-hidden="true">{at + 1} / {total}</span>
         </span>
       </div>
     </section>

@@ -207,8 +207,22 @@ export function seatLabel(s: { row: string; number: number }) {
 }
 
 /** 등급 이름: 계약의 Grade.name이 있으면 그것, 없으면 코드 + 석 */
+/**
+ * 좌석 등급 이름. 서버는 "VIP석"처럼 한국어 이름을 주는데, 종류가 정해진 값이라 화면 사전(gradeNames)에서 바꾼다.
+ * 사전에 없는 이름은 받은 그대로 보여 준다.
+ */
+export function gradeLabel(name: string) {
+  return t().gradeNames[name] ?? name;
+}
+
 export function gradeName(code: string, grades?: { code: string; name: string }[]) {
-  return grades?.find((g) => g.code === code)?.name ?? t().fmt.gradeFallback(code);
+  const name = grades?.find((g) => g.code === code)?.name;
+  return name ? gradeLabel(name) : t().fmt.gradeFallback(code);
+}
+
+/** 공연장 지역("서울"). 서버 값은 검색 조건으로도 쓰는 키라 그대로 두고, 보여 줄 때만 사전(regions)에서 바꾼다. */
+export function regionLabel(region: string) {
+  return t().regions[region] ?? region;
 }
 
 /** 줄바꿈이 있는 글의 첫 줄 */

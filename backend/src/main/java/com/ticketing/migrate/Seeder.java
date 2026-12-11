@@ -324,6 +324,29 @@ public class Seeder {
                 .update();
     }
 
+    /** 번역 표(V6): 언어별 한 행. 번역문이 없는 공연·언어는 건너뛴다(API가 원문으로 돌아간다). */
+    private void upsertShowTranslations(long showId, SeedShow s) {
+        for (String lang : SeedTranslations.LANGS) {
+            SeedTranslations tr = SeedTranslations.of(lang);
+            SeedTranslations.Show t = tr.shows().get(s.slug());
+            if (t == null) {
+                continue;
+            }
+            jdbc.sql("""
+                            INSERT INTO show_translations (show_id, lang, title, tagline, venue, age_rating, cast_members,
+                                                           description, notices)
+                            VALUES (:show, :lang, :title, :tagline, :venue, :age, :cast, :description, :notices) AS new
+                            ON DUPLICATE KEY UPDATE title = new.title, tagline = new.tagline, venue = new.venue,
+                                age_rating = new.age_rating, cast_members = new.cast_members,
+                                description = new.description, notices = new.notices
+                            """)
+                    .param("show", showId).param("lang", lang).param("title", t.title()).param("tagline", t.tagline())
+                    .param("venue", tr.venue(s.venue())).param("age", tr.ageRating(s.ageRating()))
+                    .param("cast", toJson(t.cast())).param("description", t.description())
+                    .param("notices", toJson(tr.showNotices())).update();
+        }
+    }
+
     private JdbcClient.StatementSpec showParams(JdbcClient.StatementSpec spec, int showIndex, SeedShow s,
             Instant saleOpensAt) {
         return spec.param("title", s.title()).param("genre", s.genre().name())
@@ -364,6 +387,7 @@ public class Seeder {
     private int[] seedShow(int showIndex, SeedShow s, LocalDate today, Instant now) {
         Instant saleOpensAt = at(today, s.saleOpensDay(), s.saleOpensTime());
         long showId = upsertShow(showIndex, s, saleOpensAt);
+        upsertShowTranslations(showId, s);
 
         for (int g = 0; g < s.grades().size(); g++) {
             SeedGrade grade = s.grades().get(g);
@@ -507,6 +531,21 @@ public class Seeder {
                     .param("title", b.title()).param("subtitle", b.subtitle())
                     .param("image", "/banners/banner-" + showId + ".webp").param("ord", i)
                     .param("ends", endsAt == null ? null : Timestamp.from(endsAt)).update();
+            long bannerId = jdbc.sql("SELECT id FROM banners WHERE slug = :slug").param("slug", "seed-" + b.showSlug())
+                    .query(Long.class).single();
+            for (String lang : SeedTranslations.LANGS) {
+                SeedTranslations.Banner t = SeedTranslations.of(lang).banners().get(b.showSlug());
+                if (t == null) {
+                    continue;
+                }
+                jdbc.sql("""
+                                INSERT INTO banner_translations (banner_id, lang, eyebrow, title, subtitle)
+                                VALUES (:banner, :lang, :eyebrow, :title, :subtitle) AS new
+                                ON DUPLICATE KEY UPDATE eyebrow = new.eyebrow, title = new.title, subtitle = new.subtitle
+                                """)
+                        .param("banner", bannerId).param("lang", lang).param("eyebrow", t.eyebrow())
+                        .param("title", t.title()).param("subtitle", t.subtitle()).update();
+            }
             banners++;
         }
         int notices = 0;
@@ -519,11 +558,26 @@ public class Seeder {
             upsertNotice("ticket-open-" + s.slug(), "TICKET_OPEN", ContentSeed.ticketOpenTitle(s.title()),
                     ContentSeed.ticketOpenBody(s.title(), s.venue(), s.ageRating(), opensAt), false,
                     now.minus(Duration.ofHours(6 + i)), opensAt, showIdOf(s.slug()));
+            for (String lang : SeedTranslations.LANGS) {
+                SeedTranslations tr = SeedTranslations.of(lang);
+                SeedTranslations.Show t = tr.shows().get(s.slug());
+                if (t == null) {
+                    continue;
+                }
+                upsertNoticeTranslation("ticket-open-" + s.slug(), lang, tr.ticketOpenTitle(t.title()),
+                        tr.ticketOpenBody(lang, t.title(), tr.venue(s.venue()), tr.ageRating(s.ageRating()), opensAt));
+            }
             notices++;
         }
         for (ContentSeed.SeedNotice n : ContentSeed.SERVICE_NOTICES) {
             upsertNotice(n.slug(), "SERVICE", n.title(), n.body(), n.pinned(),
                     now.minus(Duration.ofDays(n.publishedDaysAgo())), null, null);
+            for (String lang : SeedTranslations.LANGS) {
+                SeedTranslations.Notice t = SeedTranslations.of(lang).notices().get(n.slug());
+                if (t != null) {
+                    upsertNoticeTranslation(n.slug(), lang, t.title(), t.body());
+                }
+            }
             notices++;
         }
         return new int[] {banners, notices};
@@ -542,6 +596,17 @@ public class Seeder {
                 .param("pinned", pinned).param("published", Timestamp.from(publishedAt))
                 .param("open", ticketOpenAt == null ? null : Timestamp.from(ticketOpenAt)).param("show", showId)
                 .update();
+    }
+
+    private void upsertNoticeTranslation(String noticeSlug, String lang, String title, String body) {
+        long noticeId = jdbc.sql("SELECT id FROM notices WHERE slug = :slug").param("slug", noticeSlug)
+                .query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO notice_translations (notice_id, lang, title, body)
+                        VALUES (:notice, :lang, :title, :body) AS new
+                        ON DUPLICATE KEY UPDATE title = new.title, body = new.body
+                        """)
+                .param("notice", noticeId).param("lang", lang).param("title", title).param("body", body).update();
     }
 
     private long showIdOf(String slug) {

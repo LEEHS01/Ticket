@@ -65,6 +65,8 @@ class V4ApiIT {
     void setUp() {
         ItData.flushRedis(redis);
         a = "http://127.0.0.1:" + port;
+        jdbc.sql("DELETE t FROM banner_translations t JOIN banners b ON b.id = t.banner_id WHERE b.slug LIKE 'it-%'").update();
+        jdbc.sql("DELETE t FROM notice_translations t JOIN notices n ON n.id = t.notice_id WHERE n.slug LIKE 'it-%'").update();
         jdbc.sql("DELETE FROM banners WHERE slug LIKE 'it-%'").update();
         jdbc.sql("DELETE FROM notices WHERE slug LIKE 'it-%'").update();
         // 이 테스트의 예전 실행이 남긴 2099년 예매는 취소로 돌려 랭킹 기간 조건에서 뺀다
@@ -358,5 +360,80 @@ class V4ApiIT {
         assertThat(jdbc.sql("""
                         SELECT r.payment_method FROM reservations r WHERE r.performance_id = :p ORDER BY r.id""")
                 .param("p", perf).query(String.class).list()).containsExactly("CARD", "BANK_TRANSFER");
+    }
+
+    // ------------------------------------------------------------------ 번역 표(V6)
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 공연_배너_공지는_Accept_Language의_번역을_주고_번역이_없으면_원문으로_돌아간다() throws Exception {
+        long showId = show("PLAY")[0];
+        String koTitle = jdbc.sql("SELECT title FROM shows WHERE id = :id").param("id", showId).query(String.class).single();
+        String enTitle = "Play: Translation Check " + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.sql("""
+                        INSERT INTO show_translations (show_id, lang, title, tagline, venue, age_rating, cast_members,
+                                                       description, notices)
+                        VALUES (:id, 'en', :title, 'One-line intro', 'Test Hall', 'All ages', '["Cast A"]', 'About', '["Note"]')
+                        """)
+                .param("id", showId).param("title", enTitle).update();
+        jdbc.sql("""
+                        INSERT INTO banners (slug, show_id, eyebrow, title, subtitle, image_url, sort_order, starts_at, ends_at)
+                        VALUES (:slug, :show, '연극', '번역 확인 배너', '부제', '/banners/it.webp', -1000, :from, :to)
+                        """)
+                .param("slug", "it-tr-" + UUID.randomUUID()).param("show", showId)
+                .param("from", Timestamp.from(NOW.minus(Duration.ofDays(1))))
+                .param("to", Timestamp.from(NOW.plus(Duration.ofDays(1)))).update();
+        long bannerId = jdbc.sql("SELECT id FROM banners WHERE show_id = :s").param("s", showId).query(Long.class).single();
+        jdbc.sql("INSERT INTO banner_translations VALUES (:b, 'en', 'Play', 'Translated banner', 'Subtitle')")
+                .param("b", bannerId).update();
+        jdbc.sql("""
+                        INSERT INTO notices (slug, category, title, body, pinned, published_at)
+                        VALUES (:slug, 'SERVICE', '번역 확인 공지', '본문', FALSE, :at)
+                        """)
+                .param("slug", "it-tr-" + UUID.randomUUID()).param("at", Timestamp.from(NOW.minus(Duration.ofMinutes(1))))
+                .update();
+        long noticeId = jdbc.sql("SELECT MAX(id) FROM notices WHERE slug LIKE 'it-tr-%'").query(Long.class).single();
+        jdbc.sql("INSERT INTO notice_translations VALUES (:n, 'en', 'Translated notice', 'Body')").param("n", noticeId)
+                .update();
+        Browser br = new Browser();
+
+        // 번역이 있는 언어: 글은 번역문, 지역·등급 이름처럼 화면 사전이 맡는 값은 원문 그대로
+        Resp en = br.get(a, "/api/shows/" + showId, Map.of("Accept-Language", "en-US,en;q=0.9"));
+        assertThat(en.raw().headers().allValues("Vary")).contains("Accept-Language");
+        assertThat(en.body()).containsEntry("title", enTitle).containsEntry("tagline", "One-line intro")
+                .containsEntry("venue", "Test Hall").containsEntry("ageRating", "All ages")
+                .containsEntry("description", "About").containsEntry("region", "테스트");
+        assertThat((List<String>) en.body().get("cast")).containsExactly("Cast A");
+        assertThat((List<String>) en.body().get("notices")).containsExactly("Note");
+        assertThat(((Map<String, Object>) en.body().get("venueInfo")).get("name")).isEqualTo("Test Hall");
+        assertThat(((List<Map<String, Object>>) en.body().get("grades")).get(0).get("name")).isEqualTo("R석");
+
+        // 번역이 없는 언어·헤더 없음·지원하지 않는 언어: 한국어 원문
+        for (Map<String, String> headers : List.of(Map.of("Accept-Language", "ja"), Map.<String, String>of(),
+                Map.of("Accept-Language", "fr"))) {
+            Resp r = br.get(a, "/api/shows/" + showId, headers);
+            assertThat(r.body()).containsEntry("title", koTitle).containsEntry("venue", "테스트홀");
+        }
+
+        // 검색: 그 언어의 제목으로도, 원문 제목으로도 찾는다. 다른 언어에서는 번역 제목으로 찾지 못한다
+        String q = enTitle.substring(enTitle.length() - 8);
+        Resp found = br.get(a, "/api/shows?q=" + q, Map.of("Accept-Language", "en"));
+        assertThat((List<Map<String, Object>>) found.body().get("shows")).extracting(s -> s.get("title"))
+                .containsExactly(enTitle);
+        assertThat((List<?>) br.get(a, "/api/shows?q=" + q, Map.of()).body().get("shows")).isEmpty();
+
+        Resp banners = br.get(a, "/api/banners", Map.of("Accept-Language", "en"));
+        assertThat(((List<Map<String, Object>>) banners.body().get("banners")).get(0))
+                .containsEntry("title", "Translated banner").containsEntry("eyebrow", "Play");
+        assertThat(((List<Map<String, Object>>) br.get(a, "/api/banners", Map.of()).body().get("banners")).get(0))
+                .containsEntry("title", "번역 확인 배너");
+
+        assertThat(br.get(a, "/api/notices/" + noticeId, Map.of("Accept-Language", "en")).body())
+                .containsEntry("title", "Translated notice").containsEntry("body", "Body");
+        assertThat(br.get(a, "/api/notices/" + noticeId, Map.of("Accept-Language", "zh")).body())
+                .containsEntry("title", "번역 확인 공지").containsEntry("body", "본문");
+
+        jdbc.sql("DELETE FROM banner_translations WHERE banner_id = :b").param("b", bannerId).update();
+        jdbc.sql("DELETE FROM notice_translations WHERE notice_id = :n").param("n", noticeId).update();
     }
 }

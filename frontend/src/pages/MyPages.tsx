@@ -9,7 +9,7 @@ import { Badge, EmptyState, LoadError, Notice, Spinner, useCountdown } from '../
 import { Icon, type IconName } from '../components/Icon';
 import { Dialog, useToast } from '../components/overlay';
 import { PosterArt } from '../components/PosterArt';
-import { t } from '../i18n';
+import { t, useLang } from '../i18n';
 
 /** 마이 영역 틀: PC는 왼쪽 메뉴 200 + 내용 960, 모바일은 내용만 */
 function MyLayout({ children }: { children: ReactNode }) {
@@ -84,6 +84,7 @@ export function MyReservationsPage() {
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [shows] = useShowList();
+  const lang = useLang();
   const posterOf = useMemo(() => new Map((shows.kind === 'ready' ? shows.data : []).map((s) => [s.id, s])), [shows]);
 
   useEffect(() => {
@@ -96,7 +97,7 @@ export function MyReservationsPage() {
       },
     );
     return () => ac.abort();
-  }, [attempt]);
+  }, [attempt, lang]); // 언어를 바꾸면 공연명·공연장을 그 언어로 다시 받는다
 
   const replace = (r: Reservation) =>
     setLoad((l) => (l.kind === 'ready' ? { kind: 'ready', list: l.list.map((x) => (x.code === r.code ? r : x)) } : l));

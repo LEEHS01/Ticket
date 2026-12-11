@@ -141,6 +141,7 @@ Redis의 상태별 동작(통합 테스트 `RedisLossIT`, `RedisDownIT`, `RedisP
 - `SIGTERM` 수신 시 새 요청을 막고 진행 중 요청을 끝낸 뒤 종료(롤링 업데이트 무중단).
 - 백엔드: `GET /api/version`(next: `{ version, commit, site }`. 이미지 빌드 인자 `APP_VERSION`·`APP_COMMIT`과 환경 변수 `SITE_NAME`. 화면 하단에 나온다. `docs/next/API-v4.md` 2장), `GET /healthz`(프로세스 생존), `GET /readyz`(MySQL 연결 기준. Redis가 죽었다고 Pod가 트래픽에서 빠지면 둘러보기까지 죽으므로 Redis 상태는 응답 본문의 `redis` 항목으로만 알린다).
 - DB 스키마 변경·시드는 서버 시작과 분리된 **별도 실행 모드**(`migrate` 인자)로 돌린다. 나중에 K8s Job으로 돌린다.
+- (next, V6) 공연·배너·공지의 글은 언어별 번역 표(`show_translations`, `banner_translations`, `notice_translations`)에 따로 둔다. 원문 표는 그대로이고, 조회 쿼리가 요청의 `Accept-Language`로 번역 표를 LEFT JOIN 해서 번역이 있으면 번역문을, 없으면 원문을 준다. 지역과 좌석 등급 이름처럼 종류가 정해진 값은 화면 사전에서 바꾼다. 사용자가 입력한 값은 번역하지 않는다.
 - `.dockerignore`로 `target`, `node_modules`, `.env`, `.git` 제외.
 
 ### 3.4 보안 요건

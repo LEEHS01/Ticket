@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Grade, Seat, SeatLayout, SeatMap as SeatMapData } from '../api';
-import { seatLabel, won } from '../format';
+import { gradeLabel, seatLabel, won } from '../format';
 import { Icon } from './Icon';
 import { t } from '../i18n';
 
@@ -272,7 +272,7 @@ function SeatButton({
   const selectable = seat.status === 'AVAILABLE' || seat.status === 'MINE';
   const state = selected ? 'picked' : selectable ? 'open' : 'taken';
   const stateLabel = selected ? t().seatmap.picked : seat.status === 'HELD' ? t().seatmap.held : seat.status === 'SOLD' ? t().seatmap.sold : t().seatmap.available;
-  const gradeText = `${grade?.name ?? seat.grade} ${grade ? won(grade.price) : ''}`.trim();
+  const gradeText = `${grade ? gradeLabel(grade.name) : seat.grade} ${grade ? won(grade.price) : ''}`.trim();
   return (
     <button
       ref={setRef}
@@ -303,7 +303,7 @@ export function SeatLegend({ grades, remaining }: { grades: Grade[]; remaining?:
       {grades.map((g, i) => (
         <li key={g.code}>
           <span className={`swatch g${i}`} aria-hidden="true" />
-          {g.name} {won(g.price)}
+          {gradeLabel(g.name)} {won(g.price)}
           {remaining && <span className="legend__left"> · {t().common.remaining(remaining.get(g.code) ?? 0)}</span>}
         </li>
       ))}

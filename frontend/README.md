@@ -239,6 +239,9 @@ public/licenses/         Pretendard OFL 1.1 라이선스 전문
 - `ko.ts`가 기준입니다. 다른 파일은 `Messages` 타입(= `ko`의 모양)을 따라야 해서 항목이 빠지면 `npm run typecheck`에서 걸립니다.
 - 처음 접속하면 브라우저 언어(`navigator.languages`)를 따르고 맞는 것이 없으면 한국어입니다. 푸터(모든 화면)와 PC 머리글의 선택기에서 바꾸면 `localStorage`의 `mirinae.lang`에 남습니다.
 - 날짜·시간·금액은 `src/format.ts`가 언어에 맞춰 만듭니다(시간대는 늘 한국 시간, 통화는 늘 원화). 예: `2026.12.03(수) 19:30` / `Wed, Dec 3, 2026, 7:30 PM`, `154,000원` / `₩154,000`.
-- DB에서 오는 글(공연 제목, 공연장, 등급 이름, 공지 본문 등)은 번역하지 않습니다.
+- DB에서 오는 글(공연 제목, 한 줄 소개, 공연장, 출연, 소개, 배너, 공지)은 서버가 번역해 줍니다. 모든 API 요청에 `Accept-Language: <고른 언어>`를 붙이고, 조회 캐시(`src/data.ts`)도 언어별로 나눠 언어를 바꾸면 새로 받습니다. 번역이 없는 항목은 한국어 원문이 옵니다.
+- 좌석 등급 이름("VIP석")과 지역("서울")은 서버가 한국어로 주고 화면 사전의 `gradeNames`, `regions`에서 바꿉니다(`format.ts`의 `gradeLabel`, `regionLabel`). 사전에 없는 값은 받은 그대로 보여 줍니다.
+- 모의 서버(`npm run dev:mock`)는 `Accept-Language`를 보지 않아 공연 데이터가 한국어로만 나옵니다.
+- 용어는 `docs/next/I18N-GLOSSARY.md`의 표를 따릅니다.
 - 백엔드 오류 문구는 한국어 고정입니다. 한국어 화면은 서버 문구를 그대로 쓰고, 다른 언어는 오류 코드로 사전(`err.code`)의 문구를 골라 보여 줍니다(`src/api.ts`의 `localizedMessage`).
 - 언어 추가(예: 번체): 사전 파일을 하나 만들고 `src/i18n/index.ts`의 `LANGS`·`DICT`와 사전의 `lang` 항목에 한 줄씩 더합니다.

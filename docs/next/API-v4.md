@@ -99,6 +99,17 @@ type Reservation = /* v3 */ & { paymentMethod: PaymentMethod };
 - DB·Redis를 보지 않는다. 화면 하단의 버전 표시가 화면을 옮길 때와 30초마다 이 주소를 부른다. 실패해도 화면은 그대로 뜨고 그 칸만 "알 수 없음"으로 나온다.
 - 오류 문구(`error.message`)는 한국어 고정이다. 화면이 한국어가 아닐 때는 프론트가 `error.code`로 자기 사전의 문구를 골라 보여 준다(백엔드는 바뀌지 않음).
 
+**내용 언어 (2026-12-11 추가, 모든 조회 공통)**
+
+- 요청 헤더 `Accept-Language`로 DB에 든 글의 언어를 고른다. 지원 값은 `ko`(원문), `en`, `ja`, `zh`(간체). 쿼리 파라미터는 쓰지 않는다(목록 API가 정의되지 않은 쿼리를 `400`으로 거부하는 규칙을 그대로 둔다).
+- 헤더에 적힌 순서대로 보며 처음 나온 지원 언어를 쓴다. 지역 부분은 보지 않는다(`zh-CN`, `zh-TW` 모두 `zh`). `q` 값은 보지 않는다. 헤더가 없거나 지원 언어가 없으면 한국어.
+- 번역되는 필드: 공연의 `title`, `tagline`, `venue`, `ageRating`, `cast`, `description`, `notices`, `venueInfo.name` / 좌석 화면의 `performance.showTitle`, `performance.venue` / 예매의 `show.title`, `show.venue` / 배너의 `eyebrow`, `title`, `subtitle` / 공지의 `title`, `body`.
+- 번역되지 않는 필드: `region`(검색 조건으로도 쓰는 값), 등급의 `name`("VIP석"). 둘 다 종류가 정해진 값이라 화면이 자기 사전에서 바꾸고, 사전에 없는 값은 받은 그대로 보여 준다. 예매자 이름처럼 사용자가 입력한 값도 바꾸지 않는다.
+- 그 언어의 번역 행이 없으면 그 항목만 한국어 원문으로 나간다(행 단위. 오류가 아니다).
+- `GET /api/shows?q=`는 원문 제목·공연장에 더해 요청 언어의 번역 제목·공연장에서도 찾는다.
+- 응답에 `Vary: Accept-Language`가 붙는다(`Cache-Control: no-store`는 그대로).
+- 같은 `Idempotency-Key`로 예매 확정을 다시 보내면 처음 저장된 응답이 그대로 나가므로 공연 제목은 처음 요청한 언어다.
+
 - 랭킹의 판매량은 기간 안에 확정된 예매의 좌석 수(취소 제외)다. `DAILY`는 최근 24시간, `WEEKLY`는 최근 7일, `ALL`은 전체. `share`는 같은 조건(장르·기간)의 전체 판매 좌석 수에 대한 비율이다.
 - `GET /api/performances/:id/layout`은 좌석 상태를 주지 않으므로 대기열 토큰이 필요 없다. 판매·선점 여부가 새어 나가면 안 된다.
 - v3의 `ShowSummary.rank`와 `GET /api/shows?sort=ranking`은 그대로 둔다(전체 기간 기준).

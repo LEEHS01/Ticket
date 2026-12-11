@@ -26,6 +26,8 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+        // 공연·공지 문구는 Accept-Language에 따라 달라진다(common.Lang). 중간 캐시가 언어를 섞지 않게 알린다.
+        response.addHeader("Vary", "Accept-Language");
         chain.doFilter(request, response);
     }
 }

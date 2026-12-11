@@ -4,7 +4,7 @@ import { api, toApiError, type ApiError, type PaymentMethod, type ShowDetail } f
 import { useAuth } from '../auth';
 import { clearBooking, getBooking, setHold, type BookingSession } from '../booking';
 import { invalidate, useResource } from '../data';
-import { clock, fullDateTime, paymentLabel, seatLabel, spokenDuration, won } from '../format';
+import { clock, fullDateTime, gradeLabel, paymentLabel, seatLabel, spokenDuration, won } from '../format';
 import { useBookingChrome, usePageTitle } from '../shell';
 import { Badge, Notice, retryWaitSec, Spinner, useCountdown, useSecondsUntil } from '../components/bits';
 import { Icon } from '../components/Icon';
@@ -159,8 +159,8 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
                   {s && <PosterArt showId={s.id} poster={s.poster} title={s.title} genre={s.genre} eager />}
                 </span>
                 <div>
-                  <p className="cbox__title">{meta?.showTitle ?? s?.title}</p>
-                  {meta && <p className="cbox__meta">{fullDateTime(meta.startsAt)} · {meta.venue}</p>}
+                  <p className="cbox__title">{s?.title ?? meta?.showTitle}</p>
+                  {meta && <p className="cbox__meta">{fullDateTime(meta.startsAt)} · {s?.venue ?? meta.venue}</p>}
                 </div>
               </div>
               <dl className="cbox__seats">
@@ -170,7 +170,7 @@ function ConfirmView({ perfId, session, hold }: { perfId: number; session: Booki
                     {session.heldSeats.map((st) => (
                       <li key={st.id}>
                         <span className="cbox__pos">{seatLabel(st)}</span>
-                        <span className="cbox__grade">{st.gradeName}</span>
+                        <span className="cbox__grade">{gradeLabel(st.gradeName)}</span>
                         <span className="cbox__price">{won(st.price)}</span>
                       </li>
                     ))}

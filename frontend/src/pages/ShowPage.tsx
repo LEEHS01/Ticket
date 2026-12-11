@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { api, type PerformanceSummary, type ShowDetail } from '../api';
 import { loginHref, useAuth } from '../auth';
 import { useIsMobile, useLayout, useResource } from '../data';
-import { dayKey, genreLabel, GENRE_SLUG, hm, koreanDay, longCountdown, num, openLabel, periodLabel, won } from '../format';
+import { dayKey, genreLabel, GENRE_SLUG, gradeLabel, hm, koreanDay, longCountdown, num, openLabel, periodLabel, regionLabel, won } from '../format';
 import { usePageTitle } from '../shell';
 import { Badge, copyText, EmptyState, LoadError, Notice, readNotice, statusBadges, useSecondsUntil } from '../components/bits';
 import { Calendar } from '../components/Calendar';
@@ -201,7 +201,7 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
                 {s.grades.map((g, i) => (
                   <li key={g.code}>
                     <span className={`swatch g${i}`} aria-hidden="true" />
-                    <span className="pricebox__name">{g.name}</span>
+                    <span className="pricebox__name">{gradeLabel(g.name)}</span>
                     <span className="pricebox__won">{won(g.price)}</span>
                   </li>
                 ))}
@@ -235,7 +235,7 @@ function Detail({ show: s, notice, onReload }: { show: ShowDetail; notice: Retur
             <h2 id="venue-h" className="dsec__title">{t().show.tabs.venue}</h2>
             <p className="venue__line">
               <strong className="venue__name">{s.venueInfo.name}</strong>
-              {s.venueInfo.region && <span> · {s.venueInfo.region}</span>}
+              {s.venueInfo.region && <span> · {regionLabel(s.venueInfo.region)}</span>}
               {s.venueInfo.seatCount > 0 && <span> · {t().show.totalSeats(num(s.venueInfo.seatCount))}</span>}
             </p>
             <VenuePreview performanceId={s.performances[0]?.id ?? null} />
@@ -408,7 +408,7 @@ function Remaining({ perf, show }: { perf: PerformanceSummary; show: ShowDetail 
           return (
             <li key={g.code}>
               <span className={`swatch g${i}`} aria-hidden="true" />
-              <span className="remain__name">{g.name}</span>
+              <span className="remain__name">{gradeLabel(g.name)}</span>
               <span className="remain__price">{won(g.price)}</span>
               <span className={`remain__n${left === 0 ? ' is-none' : ''}`}>{left === 0 ? t().status.SOLD_OUT : t().show.nSeats(left)}</span>
             </li>

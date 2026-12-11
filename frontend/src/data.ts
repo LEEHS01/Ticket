@@ -2,6 +2,7 @@
 // - 캐시는 이 탭의 메모리에만 있다(저장소에 넣지 않음). 30초가 지나면 다음 사용 때 뒤에서 새로 받는다.
 // - v4 엔드포인트(배너·공지·랭킹·배치 미리보기)는 v3 백엔드에 없을 수 있다. 호출부가 실패를 보고 영역을 숨기거나 대체한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getLang } from './i18n';
 import {
   api,
   toApiError,
@@ -22,14 +23,16 @@ const cache = new Map<string, { data: unknown; at: number }>();
 
 /** 예매·취소 뒤처럼 잔여석이 바뀌었을 때 공연 목록 캐시를 비운다 */
 export function invalidate(prefix: string) {
-  for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k);
+  for (const k of [...cache.keys()]) if (k.slice(k.indexOf('|') + 1).startsWith(prefix)) cache.delete(k);
 }
 
 /**
  * key가 같으면 같은 자료. key가 null이면 부르지 않는다.
  * 돌려주는 retry()는 캐시를 버리고 다시 받는다.
  */
-export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal) => Promise<T>): [Load<T>, () => void] {
+export function useResource<T>(rawKey: string | null, fetcher: (signal: AbortSignal) => Promise<T>): [Load<T>, () => void] {
+  // 서버가 언어에 따라 다른 글을 주므로 캐시도 언어별로 나눈다. 언어를 바꾸면 key가 달라져 새로 받는다.
+  const key = rawKey ? `${getLang()}|${rawKey}` : null;
   const hit = key ? cache.get(key) : undefined;
   const [state, setState] = useState<Load<T>>(() => (hit ? { kind: 'ready', data: hit.data as T } : { kind: 'loading' }));
   const [attempt, setAttempt] = useState(0);
