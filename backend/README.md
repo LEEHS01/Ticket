@@ -261,6 +261,7 @@ Docker로 실행할 때(v3 방식)는 `-e DB_NAME=ticketing_test … -e REDIS_DA
 | `SEED_DEMO_EMAIL` | | — | **v3** migrate 전용. 시연 계정 이메일(비밀번호와 둘 다 있을 때만) |
 | `SEED_DEMO_PASSWORD` | | — | **v3** migrate 전용. 시연 계정 비밀번호(8자 이상, 72바이트 이하) |
 | `SEED_DEMO_NAME` | | `시연 사용자` | **v3** migrate 전용 |
+| `SEED_BASE_DATE` | | 실행한 날 | migrate 전용. 시드 기준일(`2026-12-19` 형식). 고정하면 언제 다시 돌려도 공연 날짜가 같다 |
 | `QUEUE_MAX_ACTIVE` | | `100` | 회차당 좌석 화면 동시 입장 인원(시연: `1`) |
 | `QUEUE_ADMIT_SECONDS` | | `600` | 입장 권한 유효 시간(초, ≥30) |
 | `QUEUE_WAIT_TTL_SECONDS` | | `30` | 대기 중 폴링이 이만큼 끊기면 대기열에서 제외(초, ≥3) |

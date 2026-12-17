@@ -13,6 +13,8 @@ app:
     demo-email: ${SEED_DEMO_EMAIL:}
     demo-password: ${SEED_DEMO_PASSWORD:}
     demo-name: ${SEED_DEMO_NAME:시연 사용자}
+    # 시드 기준일(예: 2026-12-19). 비우면 실행한 날. 고정하면 언제 다시 돌려도 공연 날짜가 같다.
+    base-date: ${SEED_BASE_DATE:}
   redis:
     # 마이그레이션은 Redis를 쓰지 않는다. 연결은 지연 생성이라 실제로 접속하지 않는다.
     host: not-used-in-migrate

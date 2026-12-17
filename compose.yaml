@@ -57,6 +57,7 @@ services:
       DB_USER: ticketing
       DB_PASSWORD: ${DB_OWNER_PASSWORD}
       REDIS_HOST: redis
+      SEED_BASE_DATE: ${SEED_BASE_DATE:-}        # 시드 기준일 고정(예: 2026-12-19). 비우면 실행한 날
     depends_on:
       mysql:
         condition: service_healthy

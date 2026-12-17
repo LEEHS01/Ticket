@@ -14,4 +14,5 @@ data:
   SESSION_COOKIE_SECURE: "false"    # http로 접속하므로 끈다
   QUEUE_MAX_ACTIVE: "100"           # 회차당 좌석 화면 동시 입장 인원
   HOLD_SECONDS: "300"               # 좌석 선점 유지 시간(초)
+  # SEED_BASE_DATE: "2026-12-19"   # migrate Job의 시드 기준일 고정. 주석이면 실행한 날 기준. DR 테스트처럼 여러 날 같은 날짜가 필요할 때 overlay에서 넣는다
   SITE_NAME: local                  # /api/version과 화면 하단에 나오는 사이트 이름. 클러스터별 overlay에서 aws-seoul, azure-koreacentral 등으로 바꾼다
