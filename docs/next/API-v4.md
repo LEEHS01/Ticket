@@ -93,6 +93,7 @@ type Reservation = /* v3 */ & { paymentMethod: PaymentMethod };
 | 메서드·경로 | 요청 | 성공 | 실패 |
 |---|---|---|---|
 | `GET /api/version` | — | `200 { version: string, commit: string, site: string }` | — |
+| `GET /api/health/writable` | — | `200 { status: "writable" }` (DB 연결 + `read_only = 0`) | `503 { status: "read_only" \| "unavailable" }` |
 
 - 원래 `{ version }`만 주던 주소에 `commit`과 `site`를 더했다(기존 필드는 그대로라 `version`만 읽던 스크립트는 영향이 없다).
 - `version`은 이미지 빌드 인자 `APP_VERSION`, `commit`은 `APP_COMMIT`(git 짧은 해시), `site`는 실행 환경 변수 `SITE_NAME`(예: `aws-seoul`, `azure-koreacentral`)이다. 값이 없거나 비어 있으면 차례로 `dev`, `dev`, `local`.

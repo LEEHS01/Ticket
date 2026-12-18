@@ -17,6 +17,7 @@
 - **로그인 실패 잠금 Redis → `users` 열**(`failed_login_count`, `failed_login_until`). 장애 전환이나 Redis 비우기로 잠금이 풀리지 않는다.
 - **Redis가 비어도 안전**하고(중복 판매 없음, 로그인 유지, 대기자는 다시 줄 서기, 선점 중이던 사람은 `409 HOLD_EXPIRED`), **Redis가 죽어도** 둘러보기·로그인·내 예매는 동작하며 예매 진행만 `503 SERVICE_UNAVAILABLE`(5-10).
 - `/readyz`는 **MySQL 기준**. Redis 상태는 본문의 `redis: "up" | "down"`으로만 알린다.
+- `/api/health/writable`은 **DNS 장애 조치(Route 53 상태 확인) 전용**. DB에 연결되고 `@@global.read_only = 0`이면 `200 {"status":"writable"}`, 읽기 전용이면 `503 {"status":"read_only"}`, 2초 안에 DB 확인이 안 되면 `503 {"status":"unavailable"}`. 인증·요청 제한·접근 로그 없음. 쿠버네티스 프로브에는 걸지 않는다(대기 사이트는 읽기 전용이어도 파드가 준비 상태여야 한다).
 - 확정(`POST /reservations`)은 **선점이 없으면 먼저 `409 HOLD_EXPIRED`**로 답한다(예전에는 토큰 확인이 먼저라 Redis가 비면 401이었다).
 - 컨트롤러는 `@CurrentUser long userId`로 사용자 id만 받는다. 인증 확인은 `SessionAuth` 한 곳(토큰 방식으로 바꿔도 컨트롤러는 그대로).
 - 스키마: **`V3__db_sessions_and_login_lock.sql`**(V1·V2는 그대로). **서버 DB 계정에 로그인 세션 테이블 두 개(`SPRING_SESSION`, `SPRING_SESSION_ATTRIBUTES`)에만 `DELETE`가 필요**해졌다(로그아웃·만료 정리). 예매·좌석·회원 테이블에는 DELETE를 주지 않는다. 새 DB는 `docker/mysql-init/01-init.sh`·`local/init-db.sh`가 migrate 전에 준다(5-8 DB 권한). 기존 DB는 migrate 뒤 한 번: `GRANT DELETE ON ticketing.SPRING_SESSION TO 'ticketing_app'@'%'; GRANT DELETE ON ticketing.SPRING_SESSION_ATTRIBUTES TO 'ticketing_app'@'%';`(앞서 `GRANT DELETE ON ticketing.*`를 줬다면 `REVOKE DELETE ON ticketing.* FROM 'ticketing_app'@'%';` 먼저).
