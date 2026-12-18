@@ -27,6 +27,7 @@ import com.ticketing.ratelimit.RateLimiter;
  * - strict: 가입·로그인·대기열 진입·선점·선점 해제·예매 확정·취소 — 무차별 대입·좌석 독점 방지
  * - poll: 대기 상태·좌석 조회(폴링 엔드포인트) / general: 그 밖의 /api/*
  * - /healthz, /readyz 는 제한하지 않는다(프로브가 막히면 안 됨).
+ * - /api/health/writable 도 제한하지 않는다(DNS 장애 조치용 상태 확인이 429를 받으면 멀쩡한 사이트가 죽은 것으로 판정된다).
  * 클라이언트 IP는 request.getRemoteAddr(). server.forward-headers-strategy=native 이므로
  * 신뢰하는 내부 프록시(사설 대역: ALB/Ingress)가 붙인 X-Forwarded-For만 반영된다.
  * Redis 장애 시에는 요청을 막지 않는다(fail-open). next: 둘러보기·로그인·내 예매는 Redis 없이도 동작해야 하므로,
@@ -39,6 +40,7 @@ import com.ticketing.ratelimit.RateLimiter;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
+    private static final String HEALTH_WRITABLE_PATH = "/api/health/writable";
     private static final Set<String> STRICT_POST_PATHS = Set.of(
             "/api/queue/enter", "/api/reservations", "/api/auth/signup", "/api/auth/login");
     private static final Pattern HOLDS_PATH = Pattern.compile("^/api/performances/\\d+/holds$");
@@ -76,7 +78,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/api/") || uri.equals(HEALTH_WRITABLE_PATH);
     }
 
     @Override

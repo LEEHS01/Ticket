@@ -55,7 +55,8 @@ public class RequestIdFilter extends OncePerRequestFilter {
         } finally {
             long ms = (System.nanoTime() - start) / 1_000_000;
             String path = request.getRequestURI();
-            if (!path.equals("/healthz") && !path.equals("/readyz")) {
+            // 상태 확인 경로는 접근 로그를 남기지 않는다. /api/health/writable은 Route 53 확인 지점 여러 곳이 30초마다 부른다
+            if (!path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/api/health/writable")) {
                 accessLog.atInfo()
                         .addKeyValue("http.method", request.getMethod())
                         .addKeyValue("url.path", path)
